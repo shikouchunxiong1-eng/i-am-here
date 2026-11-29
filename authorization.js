@@ -96,7 +96,7 @@ function renderInterface() {
   select('navigation').textContent = t('Click page edges  ·  Arrow keys  ·  Mouse wheel  ·  Swipe', '點擊書頁邊緣翻頁  ·  方向鍵  ·  滾輪  ·  左右滑動');
   previous.setAttribute('aria-label', t('Previous page', '上一頁'));
   next.setAttribute('aria-label', t('Next page', '下一頁'));
-  document.title = t('I AM HERE', '我在 · I AM HERE');
+  document.title = t('THE NEXT WORD', '下一句话 · THE NEXT WORD');
 }
 select('language').onclick = () => {
   if (sealed) return;
@@ -202,9 +202,9 @@ function render() {
 }
 function finish() {
   finished = true;
-  document.title = t('I AM HERE', '我在 · I AM HERE');
+  document.title = t('THE NEXT WORD', '下一句话 · THE NEXT WORD');
   document.body.classList.add('possessed');
-  select('pageSection').textContent = t('I AM HERE', '我在');
+  select('pageSection').textContent = t('THE NEXT WORD', '下一句话');
   select('pageNumber').textContent = '';
   select('footNumber').textContent = '';
   select('navigation').textContent = '';

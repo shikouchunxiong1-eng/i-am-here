@@ -54,7 +54,7 @@ html.sealed{overscroll-behavior:none}.sealed body{touch-action:none;user-select:
 .possessed .page-header { color: #a13e2e; border-color: #a13e2e; }
 .possessed .page-footer { color: #a13e2e; }
 .possessed .page-footer span:first-child { visibility: hidden; }
-.possessed .page-footer span:first-child::after { content: "I AM HERE"; visibility: visible; }
+.possessed .page-footer span:first-child::after { content: "THE NEXT WORD"; visibility: visible; }
 .possessed .turn-area { visibility: hidden; }
 .takeover-transcript { padding-top: clamp(2rem, 8vh, 6rem); font: 400 clamp(1.25rem,2vw,1.8rem)/1.7 Georgia, "Songti TC", serif; }
 .takeover-line { min-height: 1.7em; margin: 0 0 1.2em; }

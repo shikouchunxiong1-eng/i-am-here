@@ -1,4 +1,4 @@
-# I AM HERE / 我在
+# THE NEXT WORD / 下一句话
 
 An interactive internet art project exploring the delegation of decisions, speech and identity to AI. Read in English or Chinese, turn through the book and follow links to source material.
 
