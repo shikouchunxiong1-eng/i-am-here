@@ -341,7 +341,7 @@ function updateMusicBarUI() {
   select('trackTitle').textContent = t(tr.en, tr.zh);
   select('playTrackBtn').textContent = window.studyAudio.isPlaying() ? '⏸' : '▶';
   const rainBtn = select('rainToggleBtn');
-  rainBtn.textContent = t('🌧 Rain', '🌧 夜雨');
+  rainBtn.textContent = t('❄️ Snow', '❄️ 风雪');
   rainBtn.classList.toggle('active', window.studyAudio.isRaining());
 }
 
@@ -356,7 +356,7 @@ function renderInterface() {
   returnShelfBtn.textContent = t('← Return Book to Shelf', '← 合上并放回书架');
   roomHint.textContent = isBookOpen
     ? t(`${currentVolume.titleEn} · Pick another book on the shelf anytime for a new draw`, `正在阅读：${currentVolume.titleZh}（放回书架换抽另一本即可重新随机）`)
-    : t('Click any book on the shelves to read · Click cup to brew coffee, fish jar to feed, or pet the cat', '点击两侧书架抽书阅读 · 点击玻璃杯做咖啡 / 鱼缸喂鱼 / 撸猫');
+    : t('Click any book on the shelves to read · Click mug to brew coffee, fish tank to feed, or pet the orange cat', '点击两侧书架抽书阅读 · 点击咖啡杯做咖啡 / 鱼缸喂鱼 / 撸橘猫');
   select('navigation').textContent = t(
     'Click page edges  ·  Arrow keys  ·  Mouse wheel  ·  [Esc] Return to shelf',
     '点击书页边缘翻页  ·  方向键  ·  滚轮  ·  [Esc] 放回书架换书'

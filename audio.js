@@ -23,8 +23,8 @@
       ]
     },
     {
-      en: '02 · Misty Windowpane',
-      zh: '02 · 雾窗与微光',
+      en: '02 · Snowy Windowpane',
+      zh: '02 · 雪窗与暖灯',
       tempoMs: 2500,
       chords: [
         [293.66, 349.23, 440.00, 523.25], // Dm7
@@ -97,19 +97,19 @@
   function updateRainAudio() {
     if (!rainOn) {
       if (rainGain && ctx) {
-        rainGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.15);
+        rainGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2);
       }
       return;
     }
     if (!ensureContext()) return;
     if (!rainNode) {
-      const bufferSize = ctx.sampleRate * 2;
+      const bufferSize = ctx.sampleRate * 3;
       const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const out = noiseBuffer.getChannelData(0);
       let lastOut = 0;
       for (let i = 0; i < bufferSize; i++) {
         const white = Math.random() * 2 - 1;
-        out[i] = (lastOut + 0.02 * white) / 1.02; // soft brown/pink rain noise
+        out[i] = (lastOut + 0.014 * white) / 1.014; // soft deep winter snow-wind hush
         lastOut = out[i];
       }
       rainNode = ctx.createBufferSource();
@@ -117,9 +117,9 @@
       rainNode.loop = true;
 
       const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 900;
-      filter.Q.value = 0.6;
+      filter.type = 'lowpass';
+      filter.frequency.value = 460;
+      filter.Q.value = 0.7;
 
       rainGain = ctx.createGain();
       rainGain.gain.value = 0.0001;
@@ -128,7 +128,7 @@
       rainGain.connect(masterGain);
       rainNode.start();
     }
-    rainGain.gain.setTargetAtTime(0.16, ctx.currentTime, 0.25);
+    rainGain.gain.setTargetAtTime(0.18, ctx.currentTime, 0.35);
   }
 
   // Subtle cozy sound effects

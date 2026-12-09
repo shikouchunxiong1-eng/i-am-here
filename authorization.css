@@ -18,7 +18,7 @@ html, body {
   overflow: hidden;
 }
 
-/* Full-bleed interactive panoramic study room canvas */
+/* Full-bleed interactive pixel-art panoramic study room canvas */
 #studyCanvas {
   position: fixed;
   inset: 0;
@@ -26,6 +26,8 @@ html, body {
   height: 100vh;
   display: block;
   z-index: 1;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 button, a { font: inherit; }
@@ -181,12 +183,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid #f0c978; outline-offs
    ========================================================================== */
 .coffee-modal {
   padding: 0;
-  border: 3px solid #221614;
-  border-radius: 10px;
-  background: #35211e;
+  border: 3px solid #2b1a16;
+  border-radius: 2px;
+  background: #3a241f;
   color: #f6ecd9;
   width: min(370px, 92vw);
-  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.82);
+  box-shadow: 0 0 0 2px #6d4736, 0 24px 54px rgba(0, 0, 0, 0.84);
+  image-rendering: pixelated;
 }
 .coffee-modal::backdrop {
   background: rgba(10, 7, 7, 0.62);

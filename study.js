@@ -1,17 +1,25 @@
-/* Cozy Lofi Panoramic Study Room (inspired by Chill Pulse / 心流小筑):
-   Responsive zero-clip panoramic layout (fits narrow IDE side-panes like 779x924 AND 16:10/16:9 desktops!),
-   Interactive Bookshelves (every book on both shelves is pullable for a fresh random escalating 22-page draw),
-   Pet Cat, Ecological Fish Jar Feeding, Coffee Cup -> Espresso Machine Nook,
-   Digital Desk Clock (20:00 -> 04:00 + rewind), Architect Desk Lamp, Lofi Turntable, and Night Window. */
+/* Cozy Soft Pixel-Art Winter Study Room (1:1 pixel-art aesthetic inspired by reference):
+   True low-res integer pixel-art buffer (~460x270) upscaled with nearest-neighbor (image-rendering: pixelated),
+   zero vector strokes, soft warm umber/cocoa palette, sleeping Orange Tabby Cat on plaid cushion,
+   3D rectangular glass aquarium with goldfish & feeding, cream ceramic coffee mug -> Espresso Machine modal,
+   4-pane frosted winter window with streetlamp, snowy cottages & falling snow, fairy-lit bookshelves
+   (every book clickable for a fresh random escalating 22-page draw), arch-top analog clock (20:00 -> 04:00 + rewind),
+   shelf radio player, and open desk notebook. */
 (() => {
   const canvas = document.getElementById('studyCanvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  const STAGE_H = 800;
-  let stageW = 1280;
-  let viewScale = 1, offsetX = 0, offsetY = 0;
+  // Offscreen low-res pixel buffer for authentic crisp pixel art
+  const pxCanvas = document.createElement('canvas');
+  const pctx = pxCanvas.getContext('2d');
+
+  const BASE_PH = 270;
+  let pw = 450;       // logical pixel width (340..480 depending on aspect ratio — never clips bookshelves!)
+  let fullPh = 270;   // total pixel height including seamless upper shelves / lower desk for tall side-panes
+  let yOff = 0;       // vertical pixel offset of the 270px core stage inside fullPh
+  let pixelScale = 3;
 
   let lang = 'en';
   let bookOpen = false;
@@ -23,228 +31,377 @@
   let isMechanical = false;
   let lampOn = true;
   let hoveredHit = null;
-  let mouseStage = { x: -999, y: -999 };
+  let mousePx = { x: -999, y: -999 };
   let prevTs = 0;
   let animFrame = 0;
 
-  // Coffee state on desk (updated by the Espresso Maker modal)
+  // Coffee mug state on desk (starts filled with warm dark coffee & steam like the reference image; clicking brews custom drinks!)
   const coffeeState = {
-    filled: false,
-    recipeEn: 'Empty Glass',
-    recipeZh: '空玻璃杯（点击去冲咖啡）',
-    liquidColor: '#4a2818',
+    filled: true,
+    recipeEn: 'House Drip Coffee',
+    recipeZh: '手冲黑咖啡',
+    liquidColor: '#422214',
     milkLayer: false,
-    syrupLayer: false,
-    freshness: 0
+    syrupLayer: false
   };
 
-  // Pet Cat state
   const catState = {
     petTimer: 0,
     hearts: []
   };
 
-  // Fish Tank state (4 swimming fish + sinking food pellets + bubbles)
+  // Goldfish inside the 3D rectangular aquarium
   const fishes = [
-    { rx: 0.35, ry: 0.42, vx: 0.16, vy: 0.03, color: '#f27d42', fin: '#ffd28a', size: 10.5, phase: 0.2 },
-    { rx: 0.68, ry: 0.58, vx: -0.14, vy: -0.02, color: '#f4b942', fin: '#fff0b8', size: 9, phase: 1.9 },
-    { rx: 0.48, ry: 0.72, vx: 0.12, vy: -0.02, color: '#e85a4f', fin: '#ffb4a2', size: 8.2, phase: 3.4 },
-    { rx: 0.25, ry: 0.60, vx: 0.15, vy: 0.02, color: '#7ad0e6', fin: '#d8f7ff', size: 7.8, phase: 4.8 }
+    { rx: 0.30, ry: 0.46, vx: 0.13, color: '#ee7b30', belly: '#ffd28e', tail: '#fff0d4', size: 1, phase: 0.3 },
+    { rx: 0.64, ry: 0.56, vx: -0.11, color: '#f28d38', belly: '#ffe0a8', tail: '#fff5e2', size: 1, phase: 2.0 },
+    { rx: 0.42, ry: 0.72, vx: 0.10, color: '#e66828', belly: '#ffc67a', tail: '#ffebd0', size: 0, phase: 3.7 },
+    { rx: 0.78, ry: 0.40, vx: -0.12, color: '#f59c42', belly: '#ffe8ba', tail: '#ffffff', size: 0, phase: 5.1 }
   ];
   const fishFoods = [];
-  const tankBubbles = Array.from({ length: 12 }, (_, i) => ({
-    rx: 0.18 + ((i * 37) % 64) / 100,
-    ry: (i / 12),
-    r: 1.5 + (i % 3) * 0.85,
-    speed: 0.14 + (i % 4) * 0.05
+  const tankBubbles = Array.from({ length: 10 }, (_, i) => ({
+    rx: 0.14 + ((i * 29) % 68) / 100,
+    ry: i / 10,
+    speed: 0.15 + (i % 4) * 0.04
   }));
 
   const floatHints = [];
 
-  // 8 Featured Named Volumes (positioned via normalized shelf ratio `u` inside Left/Right bookcases so they scale with stageW!)
+  // 8 Featured Named Volumes across Left & Right Bookcases (plus all surrounding vertical & stacked books clickable!)
   const FEATURED_SPECS = [
-    { id: 1, roman: 'I',    shelf: 'L', row: 1, u: 0.38, w: 30, h: 112, color: '#8f3931', band: '#e8c77e', titleEn: 'Volume I · Domestic Traces',    titleZh: '第一册 · 日常微痕' },
-    { id: 2, roman: 'II',   shelf: 'L', row: 1, u: 0.68, w: 28, h: 106, color: '#355c4d', band: '#dfC280', titleEn: 'Volume II · Borrowed Tastes',   titleZh: '第二册 · 借来的品味' },
-    { id: 3, roman: 'III',  shelf: 'L', row: 2, u: 0.28, w: 32, h: 114, color: '#344966', band: '#e6c88a', titleEn: 'Volume III · Quiet Replies',     titleZh: '第三册 · 代回的话' },
-    { id: 4, roman: 'IV',   shelf: 'L', row: 2, u: 0.64, w: 29, h: 106, color: '#8c6232', band: '#f0d696', titleEn: 'Volume IV · Unsent Drafts',      titleZh: '第四册 · 未寄出的草稿' },
-    { id: 5, roman: 'V',    shelf: 'R', row: 0, u: 0.20, w: 30, h: 112, color: '#5e3c58', band: '#e8ca8c', titleEn: 'Volume V · Night Confessions',   titleZh: '第五册 · 深夜告解' },
-    { id: 6, roman: 'VI',   shelf: 'R', row: 1, u: 0.28, w: 32, h: 110, color: '#9c4a32', band: '#f2d696', titleEn: 'Volume VI · Shared Secrets',     titleZh: '第六册 · 隐秘判词' },
-    { id: 7, roman: 'VII',  shelf: 'R', row: 1, u: 0.64, w: 29, h: 114, color: '#2d5863', band: '#e2c480', titleEn: 'Volume VII · Proxy Signatures',  titleZh: '第七册 · 代签之名' },
-    { id: 8, roman: 'VIII', shelf: 'R', row: 2, u: 0.36, w: 33, h: 112, color: '#56392b', band: '#edd28e', titleEn: 'Volume VIII · Familiar Voices', titleZh: '第八册 · 熟悉的声音' }
+    { id: 1, roman: 'I',    shelf: 'L', row: 0, u: 0.24, w: 8, h: 24, color: '#8c3b32', shade: '#6b2a23', band: '#e6c47a', titleEn: 'Volume I · Domestic Traces',    titleZh: '第一册 · 日常微痕' },
+    { id: 2, roman: 'II',   shelf: 'L', row: 0, u: 0.62, w: 7, h: 23, color: '#3b5e4c', shade: '#2a4537', band: '#dec07c', titleEn: 'Volume II · Borrowed Tastes',   titleZh: '第二册 · 借来的品味' },
+    { id: 3, roman: 'III',  shelf: 'L', row: 2, u: 0.18, w: 8, h: 25, color: '#394d66', shade: '#28374a', band: '#e4c785', titleEn: 'Volume III · Quiet Replies',     titleZh: '第三册 · 代回的话' },
+    { id: 4, roman: 'IV',   shelf: 'L', row: 2, u: 0.44, w: 7, h: 23, color: '#8f6334', shade: '#6e4a24', band: '#efd492', titleEn: 'Volume IV · Unsent Drafts',      titleZh: '第四册 · 未寄出的草稿' },
+    { id: 5, roman: 'V',    shelf: 'R', row: 0, u: 0.20, w: 8, h: 24, color: '#5e3d56', shade: '#452b3f', band: '#e6c888', titleEn: 'Volume V · Night Confessions',   titleZh: '第五册 · 深夜告解' },
+    { id: 6, roman: 'VI',   shelf: 'R', row: 1, u: 0.16, w: 8, h: 25, color: '#994933', shade: '#753523', band: '#f0d492', titleEn: 'Volume VI · Shared Secrets',     titleZh: '第六册 · 隐秘判词' },
+    { id: 7, roman: 'VII',  shelf: 'R', row: 1, u: 0.72, w: 8, h: 24, color: '#315963', shade: '#224047', band: '#dfc07c', titleEn: 'Volume VII · Proxy Signatures',  titleZh: '第七册 · 代签之名' },
+    { id: 8, roman: 'VIII', shelf: 'R', row: 2, u: 0.28, w: 8, h: 25, color: '#614030', shade: '#472d21', band: '#ebd08c', titleEn: 'Volume VIII · Familiar Voices', titleZh: '第八册 · 熟悉的声音' }
   ];
 
   const EXTRA_TITLES = [
     ['Archive Folio · Stray Questions', '馆藏散叶 · 零落日常'],
-    ['Archive Folio · Late Night Queries', '馆藏散叶 · 夜半叩问'],
+    ['Archive Folio · Snowy Night Queries', '馆藏散叶 · 雪夜叩问'],
     ['Archive Folio · Borrowed Sentences', '馆藏散叶 · 借来的句子'],
     ['Archive Folio · Silent Delegations', '馆藏散叶 · 无声让渡'],
     ['Archive Folio · Ghostwritten Notes', '馆藏散叶 · 代笔手札'],
     ['Archive Folio · Proxy Memories', '馆藏散叶 · 代理记忆']
   ];
 
-  // Deterministic PRNG for hillside town lights, stars, motes & shelf books
-  let seed = 20261208;
+  let seed = 20261209;
   function rnd() {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   }
 
-  const townLights = Array.from({ length: 92 }, () => ({
-    u: 0.04 + rnd() * 0.92,
-    v: 0.42 + Math.pow(rnd(), 0.9) * 0.52,
-    w: 4 + rnd() * 7,
-    h: 4 + rnd() * 6,
-    sleepAt: 0.05 + Math.pow(rnd(), 0.85) * 1.0,
-    warm: rnd() > 0.22
-  }));
-
-  const skyStars = Array.from({ length: 48 }, () => ({
-    u: 0.04 + rnd() * 0.92,
-    v: 0.04 + rnd() * 0.48,
-    r: 1 + rnd() * 1.4,
-    phase: rnd() * Math.PI * 2
-  }));
-
-  const nightMotes = Array.from({ length: 32 }, () => ({
+  // Falling snowflakes outside the 4-pane window (gentle snow always; denser blizzard when snow audio toggled!)
+  const snowflakes = Array.from({ length: 78 }, (_, i) => ({
     u: rnd(),
     v: rnd(),
-    r: 1.2 + rnd() * 1.8,
-    speedX: -0.012 + rnd() * 0.024,
-    speedY: 0.025 + rnd() * 0.04,
+    size: i % 5 === 0 ? 2 : 1,
+    speedY: 0.055 + rnd() * 0.085,
+    swayAmp: 0.012 + rnd() * 0.02,
+    swayFreq: 1.1 + rnd() * 1.6,
+    phase: rnd() * Math.PI * 2,
+    extraOnly: i >= 38 // first 38 flakes fall gently all the time; remaining 40 join when Snow Wind button is active!
+  }));
+
+  const skyStars = Array.from({ length: 28 }, () => ({
+    u: 0.05 + rnd() * 0.90,
+    v: 0.04 + rnd() * 0.34,
     phase: rnd() * Math.PI * 2
   }));
 
-  const shelfBottoms = [194, 328, 462];
-  let shelfBooks = []; // Recomputed cleanly on resize() so BOTH bookcases are always 100% full & clickable!
+  const shelfRowsY = [27, 75, 123, 171];
+  let shelfBooks = [];
 
   function tStr(en, zh) { return lang === 'en' ? en : zh; }
   function lerp(a, b, k) { return a + (b - a) * k; }
   function clamp01(v) { return Math.max(0, Math.min(1, v)); }
-  function lerpHexColors(c1, c2, k) {
+  function lerpRGB(c1, c2, k) {
     return [
       Math.round(lerp(c1[0], c2[0], k)),
       Math.round(lerp(c1[1], c2[1], k)),
       Math.round(lerp(c1[2], c2[2], k))
     ];
   }
-  function rgbStr(arr, alpha = 1) {
-    return alpha < 1 ? `rgba(${arr[0]},${arr[1]},${arr[2]},${alpha})` : `rgb(${arr[0]},${arr[1]},${arr[2]})`;
+  function rgb(arr, a = 1) {
+    return a < 1 ? `rgba(${arr[0]},${arr[1]},${arr[2]},${a})` : `rgb(${arr[0]},${arr[1]},${arr[2]})`;
   }
 
-  // Responsive geometry helper: adapts seamlessly between 920px (narrow side-panes) and 1280px (widescreens)
+  /* ==========================================================================
+     INTEGER PIXEL-ART PRIMITIVES (No anti-aliased vector strokes!)
+     ========================================================================== */
+  function px(x, y, w, h, color) {
+    if (color) pctx.fillStyle = color;
+    const ix = Math.round(x), iy = Math.round(y);
+    const iw = Math.max(1, Math.round(w)), ih = Math.max(1, Math.round(h));
+    pctx.fillRect(ix, iy, iw, ih);
+  }
+
+  function dot(x, y, color) {
+    if (color) pctx.fillStyle = color;
+    pctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+  }
+
+  // Crisp 1px Bresenham integer pixel line
+  function pxLine(x0, y0, x1, y1, color, thickness = 1) {
+    if (color) pctx.fillStyle = color;
+    let ix0 = Math.round(x0), iy0 = Math.round(y0);
+    const ix1 = Math.round(x1), iy1 = Math.round(y1);
+    const dx = Math.abs(ix1 - ix0), sx = ix0 < ix1 ? 1 : -1;
+    const dy = -Math.abs(iy1 - iy0), sy = iy0 < iy1 ? 1 : -1;
+    let err = dx + dy;
+    const off = Math.floor(thickness / 2);
+    while (true) {
+      pctx.fillRect(ix0 - off, iy0 - off, thickness, thickness);
+      if (ix0 === ix1 && iy0 === iy1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; ix0 += sx; }
+      if (e2 <= dx) { err += dx; iy0 += sy; }
+    }
+  }
+
+  // Crisp integer scanline-filled pixel oval (zero blurry edge AA!)
+  function pxOval(cx, cy, rx, ry, fillCol, outlineCol = null) {
+    const icx = Math.round(cx), icy = Math.round(cy);
+    const irx = Math.max(1, Math.round(rx)), iry = Math.max(1, Math.round(ry));
+    const spans = [];
+    for (let dy = -iry; dy <= iry; dy++) {
+      const ny = dy / (iry + 0.35);
+      const span = Math.floor(irx * Math.sqrt(Math.max(0, 1 - ny * ny)));
+      spans.push({ dy, span });
+    }
+    if (fillCol) {
+      pctx.fillStyle = fillCol;
+      for (const { dy, span } of spans) {
+        pctx.fillRect(icx - span, icy + dy, span * 2 + 1, 1);
+      }
+    }
+    if (outlineCol) {
+      pctx.fillStyle = outlineCol;
+      for (let i = 0; i < spans.length; i++) {
+        const { dy, span } = spans[i];
+        if (i === 0 || i === spans.length - 1) {
+          pctx.fillRect(icx - span, icy + dy, span * 2 + 1, 1);
+        } else {
+          const prevSpan = spans[i - 1].span;
+          const nextSpan = spans[i + 1].span;
+          const edge = Math.max(1, Math.max(span - prevSpan, span - nextSpan));
+          pctx.fillRect(icx - span, icy + dy, edge, 1);
+          pctx.fillRect(icx + span - edge + 1, icy + dy, edge, 1);
+        }
+      }
+    }
+  }
+
+  // Crisp integer scanline polygon fill
+  function pxPoly(pts, fillCol, outlineCol = null) {
+    const ipts = pts.map(([x, y]) => [Math.round(x), Math.round(y)]);
+    let minY = Infinity, maxY = -Infinity;
+    for (const [, y] of ipts) { if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    if (fillCol) {
+      pctx.fillStyle = fillCol;
+      for (let y = minY; y <= maxY; y++) {
+        const xs = [];
+        for (let i = 0; i < ipts.length; i++) {
+          const [x1, y1] = ipts[i];
+          const [x2, y2] = ipts[(i + 1) % ipts.length];
+          if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) {
+            xs.push(x1 + ((y - y1) * (x2 - x1)) / (y2 - y1));
+          }
+        }
+        xs.sort((a, b) => a - b);
+        for (let k = 0; k + 1 < xs.length; k += 2) {
+          const xStart = Math.round(xs[k]);
+          const xEnd = Math.round(xs[k + 1]);
+          pctx.fillRect(xStart, y, Math.max(1, xEnd - xStart + 1), 1);
+        }
+      }
+    }
+    if (outlineCol) {
+      for (let i = 0; i < ipts.length; i++) {
+        const [x1, y1] = ipts[i];
+        const [x2, y2] = ipts[(i + 1) % ipts.length];
+        pxLine(x1, y1, x2, y2, outlineCol, 1);
+      }
+    }
+  }
+
+  // Responsive layout matching reference image proportions across 340..480 pixel widths
   function getLayout() {
-    const tWide = clamp01((stageW - 920) / (1280 - 920));
-    const caseW = Math.round(lerp(228, 282, tWide));
-    const winX = caseW + 18;
-    const winW = stageW - 2 * (caseW + 18);
-    const tankW = 116, tankH = 146;
-    const tankX = Math.round(lerp(94, 140, tWide));
-    const tankY = 492;
-    const lampBaseX = Math.round(lerp(256, 320, tWide));
-    const lampBaseY = 636;
-    const catX = Math.round(stageW * 0.455);
-    const catY = 602;
-    const coffeeX = Math.round(stageW * 0.588);
-    const coffeeY = 574;
-    const clockX = Math.round(stageW * 0.652);
-    const clockY = 582;
-    const clockW = 128;
-    const playerW = Math.round(lerp(154, 168, tWide));
-    const playerX = Math.round(stageW - playerW - lerp(16, 46, tWide));
-    const playerY = 576;
+    const tWide = clamp01((pw - 340) / (480 - 340));
+    const caseW = Math.round(lerp(78, 108, tWide));
+    const winX = caseW + 10;
+    const winW = pw - 2 * (caseW + 10);
+    const deskY = yOff + 190;
+
+    // Left 3D rectangular aquarium
+    const tankX = Math.round(lerp(24, 42, tWide));
+    const tankW = Math.round(lerp(66, 84, tWide));
+    const tankH = 56;
+    const tankY = deskY - 24;
+
+    // Brass lamp behind mug & left of cat
+    const lampX = tankX + tankW + Math.round(lerp(14, 22, tWide));
+    const lampY = deskY + 8;
+
+    // Cream ceramic coffee mug on coaster (in front-right of lamp, front-left of cat pillow)
+    const mugX = lampX + Math.round(lerp(4, 12, tWide));
+    const mugY = deskY + 18;
+
+    // Center sleeping orange tabby cat on plaid pillow
+    const catX = Math.round(pw * 0.515);
+    const catY = deskY + 12;
+
+    // Arch-top wooden analog desk clock to the right of cat
+    const clockX = catX + Math.round(lerp(56, 70, tWide));
+    const clockY = deskY - 12;
+
+    // Open notebook & pencils on right foreground desk
+    const noteX = catX + Math.round(lerp(28, 38, tWide));
+    const noteY = deskY + 26;
+
+    // Vintage pixel radio/music player on Right Bookcase shelf Row 3 (yOff + 171)
+    const radioX = pw - caseW + 12;
+    const radioY = yOff + 154;
 
     return {
-      tWide, caseW,
-      win: { x: winX, y: 18, w: winW, h: 516 },
-      tank: { x: tankX, y: tankY, w: tankW, h: tankH },
-      lamp: { bx: lampBaseX, by: lampBaseY, shadeX: lampBaseX + 70, shadeY: 412 },
+      tWide, caseW, deskY,
+      win: { x: winX, y: yOff + 0, w: winW, h: 166 },
+      tank: { x: tankX, y: tankY, w: tankW, h: tankH, depth: 14 },
+      lamp: { bx: lampX, by: lampY, shadeX: lampX + 22, shadeY: yOff + 122 },
+      mug: { x: mugX, y: mugY, w: 20, h: 20 },
       cat: { cx: catX, cy: catY },
-      coffee: { x: coffeeX, y: coffeeY, w: 50, h: 66 },
-      clock: { x: clockX, y: clockY, w: clockW, h: 64 },
-      player: { x: playerX, y: playerY, w: playerW, h: 66 }
+      clock: { x: clockX, y: clockY, w: 22, h: 26 },
+      notebook: { x: noteX, y: noteY, w: 54, h: 24 },
+      radio: { x: radioX, y: radioY, w: 28, h: 17 }
     };
   }
 
   function rebuildShelfBooks() {
-    const { caseW } = getLayout();
+    const L = getLayout();
+    const { caseW } = L;
     shelfBooks = [];
-    let localSeed = 902612;
+    let lSeed = 441209;
     const sRnd = () => {
-      localSeed = (localSeed * 1664525 + 1013904223) >>> 0;
-      return localSeed / 4294967296;
+      lSeed = (lSeed * 1664525 + 1013904223) >>> 0;
+      return lSeed / 4294967296;
     };
 
-    const featuredPlaced = FEATURED_SPECS.map(spec => {
-      const innerStart = spec.shelf === 'L' ? 18 : (stageW - caseW + 18);
-      const innerSpan = caseW - 36 - spec.w;
+    const palette = [
+      ['#7d3e34', '#5e2c24'], ['#485e4d', '#334537'], ['#435366', '#2e3b4a'],
+      ['#8a633b', '#69492a'], ['#694846', '#4d3331'], ['#7a4c38', '#5c3728'],
+      ['#565261', '#3e3b47'], ['#8c7148', '#6b5534']
+    ];
+    let extraIdx = 0;
+
+    // Place 8 featured volumes first
+    const featured = FEATURED_SPECS.map(spec => {
+      const innerStart = spec.shelf === 'L' ? 6 : (pw - caseW + 6);
+      const innerSpan = caseW - 14 - spec.w;
       const x = Math.round(innerStart + spec.u * innerSpan);
-      const y = shelfBottoms[spec.row] - spec.h;
+      const y = yOff + shelfRowsY[spec.row] - spec.h;
       return {
         key: 'vol-' + spec.id,
         featured: true,
+        stacked: false,
         id: spec.id,
         roman: spec.roman,
         shelf: spec.shelf,
         row: spec.row,
         x, y, w: spec.w, h: spec.h,
         color: spec.color,
+        shade: spec.shade,
         band: spec.band,
         titleEn: spec.titleEn,
         titleZh: spec.titleZh
       };
     });
 
-    const cols = ['#734c3d', '#495a69', '#826042', '#5f4642', '#3f564b', '#7f493c', '#63565e', '#866946'];
-    let extraIdx = 0;
-
-    function fillRow(shelfSide, rowIdx, xStart, xEnd) {
-      const rowFeatured = featuredPlaced.filter(b => b.shelf === shelfSide && b.row === rowIdx);
-      const yBottom = shelfBottoms[rowIdx];
-      let x = xStart;
-      while (x < xEnd - 17) {
-        const hit = rowFeatured.find(v => x + 20 > v.x - 3 && x < v.x + v.w + 3);
-        if (hit) {
-          x = hit.x + hit.w + 3;
-          continue;
-        }
-        const w = 17 + Math.floor(sRnd() * 11);
-        if (rowFeatured.some(v => x + w > v.x - 2 && x < v.x + v.w + 2)) {
-          x += 5;
-          continue;
-        }
-        const h = 82 + Math.floor(sRnd() * 26);
-        const color = cols[Math.floor(sRnd() * cols.length)];
-        const pair = EXTRA_TITLES[extraIdx % EXTRA_TITLES.length];
-        const folioNum = extraIdx + 9;
-        extraIdx++;
-        shelfBooks.push({
-          key: 'folio-' + folioNum,
-          featured: false,
-          id: folioNum,
-          roman: '·',
-          shelf: shelfSide,
-          row: rowIdx,
-          x,
-          y: yBottom - h,
-          w,
-          h,
-          color,
-          band: '#dec48a',
-          stripe: sRnd() > 0.35,
-          titleEn: `${pair[0]} (#${folioNum})`,
-          titleZh: `${pair[1]}（第 ${folioNum} 卷）`
-        });
-        x += w + 2;
-      }
+    function addExtraBook(props) {
+      const pair = EXTRA_TITLES[extraIdx % EXTRA_TITLES.length];
+      const folioNum = extraIdx + 9;
+      extraIdx++;
+      shelfBooks.push({
+        key: 'folio-' + folioNum,
+        featured: false,
+        id: folioNum,
+        band: '#dfc484',
+        titleEn: `${pair[0]} (#${folioNum})`,
+        titleZh: `${pair[1]}（第 ${folioNum} 卷）`,
+        ...props
+      });
     }
 
-    shelfBottoms.forEach((_, rowIdx) => {
-      fillRow('L', rowIdx, 18, caseW - 18);
-      fillRow('R', rowIdx, stageW - caseW + 18, stageW - 18);
+    // Reserve slots for cozy shelf knick-knacks (plants, mini frames, box, radio) matching the reference image!
+    function isReserved(side, rowIdx, x, w) {
+      if (side === 'L' && rowIdx === 1 && x < 64) return true; // pothos plant + 2 mini framed pictures
+      if (side === 'L' && rowIdx === 3 && x < 24) return true; // kraft box with mini cat figurine
+      if (side === 'R' && rowIdx === 1 && x > pw - caseW + 30 && x < pw - caseW + 52) return true; // white succulent pot
+      if (side === 'R' && rowIdx === 2 && x > pw - 28) return true; // glass apothecary jar
+      if (side === 'R' && rowIdx === 3) return true; // radio player + horizontal book stack + plant + frame
+      return false;
+    }
+
+    shelfRowsY.forEach((rowBottomLocal, rowIdx) => {
+      const yb = yOff + rowBottomLocal;
+      for (const side of ['L', 'R']) {
+        const xStart = side === 'L' ? 6 : (pw - caseW + 6);
+        const xEnd = side === 'L' ? (caseW - 6) : (pw - 6);
+        const rowFeat = featured.filter(f => f.shelf === side && f.row === rowIdx);
+
+        // Add horizontal stacked books on Left Row 2 & Right Row 3 (just like the reference image!)
+        if (side === 'L' && rowIdx === 2) {
+          const stackW = Math.min(28, xEnd - 4 - (xStart + 38));
+          if (stackW >= 18) {
+            const sx = xEnd - stackW - 2;
+            const sh = 15;
+            if (!rowFeat.some(v => sx + stackW > v.x - 1 && sx < v.x + v.w + 1)) {
+              addExtraBook({
+                stacked: true, shelf: side, row: rowIdx,
+                x: sx, y: yb - sh, w: stackW, h: sh,
+                color: '#7d4035', shade: '#455966'
+              });
+            }
+          }
+        }
+        if (side === 'R' && rowIdx === 3) {
+          const sx = xStart + 36;
+          const stackW = 24;
+          if (sx + stackW < xEnd - 22) {
+            addExtraBook({
+              stacked: true, shelf: side, row: rowIdx,
+              x: sx, y: yb - 15, w: stackW, h: 15,
+              color: '#3f5366', shade: '#873d33'
+            });
+          }
+        }
+
+        let x = xStart;
+        while (x < xEnd - 5) {
+          if (isReserved(side, rowIdx, x, 6)) { x += 4; continue; }
+          const hitF = [...rowFeat, ...shelfBooks.filter(b => b.shelf === side && b.row === rowIdx)]
+            .find(v => x + 6 > v.x - 1 && x < v.x + v.w + 1);
+          if (hitF) { x = hitF.x + hitF.w + 1; continue; }
+          const w = 5 + Math.floor(sRnd() * 4);
+          if ([...rowFeat, ...shelfBooks.filter(b => b.shelf === side && b.row === rowIdx)]
+            .some(v => x + w > v.x && x < v.x + v.w)) {
+            x += 2; continue;
+          }
+          const h = 18 + Math.floor(sRnd() * 7);
+          const [col, shd] = palette[Math.floor(sRnd() * palette.length)];
+          addExtraBook({
+            stacked: false, shelf: side, row: rowIdx,
+            x, y: yb - h, w, h,
+            color: col, shade: shd,
+            stripe: sRnd() > 0.4
+          });
+          x += w + 1;
+        }
+      }
     });
 
-    // Featured volumes appended last so they render crisply & take hit priority
-    shelfBooks.push(...featuredPlaced);
+    shelfBooks.push(...featured);
   }
 
   function resize() {
@@ -254,52 +411,59 @@
     canvas.width = Math.max(1, Math.round(vw * dpr));
     canvas.height = Math.max(1, Math.round(vh * dpr));
 
-    // Adapt stageW to viewport aspect ratio (920..1320) AND use Math.min so left/right bookshelves NEVER clip!
-    stageW = Math.max(920, Math.min(1320, Math.round(STAGE_H * (vw / vh))));
-    viewScale = Math.min(vw / stageW, vh / STAGE_H);
-    offsetX = (vw - stageW * viewScale) * 0.5;
-    offsetY = (vh - STAGE_H * viewScale) * 0.5;
+    // Responsive pixel grid: width adapts 340..476 so left & right bookshelves NEVER clip!
+    pw = Math.max(340, Math.min(476, Math.round(BASE_PH * (vw / vh))));
+    pixelScale = vw / pw;
+    fullPh = Math.max(BASE_PH, Math.ceil(vh / pixelScale));
+    if (BASE_PH * pixelScale > vh) {
+      pixelScale = vh / BASE_PH;
+      pw = Math.max(340, Math.min(480, Math.ceil(vw / pixelScale)));
+      fullPh = BASE_PH;
+    }
+    yOff = Math.floor((fullPh - BASE_PH) * 0.52);
+
+    pxCanvas.width = pw;
+    pxCanvas.height = fullPh;
+    pctx.imageSmoothingEnabled = false;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
     rebuildShelfBooks();
   }
 
-  function clientToStage(clientX, clientY) {
+  function clientToPx(clientX, clientY) {
+    const drawW = pw * pixelScale;
+    const drawH = fullPh * pixelScale;
+    const ox = (window.innerWidth - drawW) * 0.5;
+    const oy = (window.innerHeight - drawH) * 0.5;
     return {
-      x: (clientX - offsetX) / viewScale,
-      y: (clientY - offsetY) / viewScale
+      x: (clientX - ox) / pixelScale,
+      y: (clientY - oy) / pixelScale
     };
   }
 
-  function roundRect(x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-  }
-
   function formatNightClock(progress01) {
-    const totalMinutes = Math.round((20 * 60 + progress01 * 8 * 60)) % (24 * 60);
+    const totalMinutes = Math.round(20 * 60 + progress01 * 8 * 60) % (24 * 60);
     const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
     const mm = String(totalMinutes % 60).padStart(2, '0');
     return `${hh}:${mm}`;
   }
 
-  // Interactive Hit Zones across the stage (every book on both shelves + tank + lamp + cat + coffee + player)
   function getHitZones() {
     const L = getLayout();
     const zones = [];
 
-    // Check featured books first, then every other shelf book so clicking ANY book on either shelf opens a book!
     for (let i = shelfBooks.length - 1; i >= 0; i--) {
       const b = shelfBooks[i];
       zones.push({
         type: 'volume',
         id: b.key,
         vol: b,
-        x: b.x - 2,
-        y: b.y - 6,
-        w: b.w + 4,
-        h: b.h + 8,
+        x: b.x - 1,
+        y: b.y - 2,
+        w: b.w + 2,
+        h: b.h + 3,
         labelEn: `${b.titleEn} · Click to Pull & Read`,
-        labelZh: `${b.titleZh} · 点击抽书阅读（随机抽取递进提示词）`
+        labelZh: `${b.titleZh} · 点击抽书阅读（随机抽取提示词）`
       });
     }
 
@@ -308,833 +472,1099 @@
         type: 'tank',
         id: 'tank',
         x: L.tank.x,
-        y: L.tank.y - 10,
-        w: L.tank.w,
-        h: L.tank.h + 14,
-        labelEn: 'Ecological Fish Jar · Click to Feed Fish',
-        labelZh: '生态水草鱼缸 · 点击喂鱼'
+        y: L.tank.y - L.tank.depth,
+        w: L.tank.w + L.tank.depth,
+        h: L.tank.h + L.tank.depth + 2,
+        labelEn: 'Aquarium · Click to Feed Goldfish',
+        labelZh: '玻璃鱼缸 · 点击喂小金鱼'
+      },
+      {
+        type: 'coffee',
+        id: 'coffee',
+        x: L.mug.x - 5,
+        y: L.mug.y - 6,
+        w: L.mug.w + 8,
+        h: L.mug.h + 10,
+        labelEn: `${coffeeState.recipeEn} · Click to Brew Coffee`,
+        labelZh: `${coffeeState.recipeZh} · 点击去咖啡机冲泡咖啡`
       },
       {
         type: 'lamp',
         id: 'lamp',
-        x: L.lamp.bx - 38,
-        y: 368,
-        w: 152,
-        h: 274,
-        labelEn: lampOn ? 'Desk Lamp · Click to Turn Off' : 'Desk Lamp · Click to Turn On',
+        x: L.lamp.bx - 12,
+        y: L.lamp.shadeY - 10,
+        w: 44,
+        h: L.lamp.by - L.lamp.shadeY + 12,
+        labelEn: lampOn ? 'Brass Desk Lamp · Click to Turn Off' : 'Brass Desk Lamp · Click to Turn On',
         labelZh: lampOn ? '黄铜台灯 · 点击关灯' : '黄铜台灯 · 点击开灯'
       },
       {
         type: 'cat',
         id: 'cat',
-        x: L.cat.cx - 88,
-        y: L.cat.cy - 68,
-        w: 176,
-        h: 114,
-        labelEn: 'Sleeping Cat · Click to Pet',
-        labelZh: '打盹的小猫 · 点击撸猫'
+        x: L.cat.cx - 48,
+        y: L.cat.cy - 24,
+        w: 96,
+        h: 46,
+        labelEn: 'Sleeping Orange Tabby · Click to Pet',
+        labelZh: '熟睡的橘猫 · 点击撸猫'
       },
       {
-        type: 'coffee',
-        id: 'coffee',
-        x: L.coffee.x - 14,
-        y: L.coffee.y - 16,
-        w: L.coffee.w + 28,
-        h: L.coffee.h + 26,
-        labelEn: coffeeState.filled ? `${coffeeState.recipeEn} · Click to Brew Another` : 'Coffee Glass · Click to Make Coffee',
-        labelZh: coffeeState.filled ? `${coffeeState.recipeZh} · 点击重新冲泡` : '桌面玻璃杯 · 点击去咖啡机做咖啡'
+        type: 'notebook',
+        id: 'notebook',
+        x: L.notebook.x - 2,
+        y: L.notebook.y - 4,
+        w: L.notebook.w + 6,
+        h: L.notebook.h + 6,
+        labelEn: 'Open Study Notebook · Click to Draw a Random Book',
+        labelZh: '摊开的读书笔记 · 点击随机抽阅一本书'
+      },
+      {
+        type: 'clock',
+        id: 'clock',
+        x: L.clock.x - 2,
+        y: L.clock.y - 2,
+        w: L.clock.w + 4,
+        h: L.clock.h + 4,
+        labelEn: `Study Clock (${formatNightClock(displayTime)}) · Advances as You Read`,
+        labelZh: `书桌木钟（当前 ${formatNightClock(displayTime)}）· 随翻页入夜推进`
       },
       {
         type: 'player',
         id: 'player',
-        x: L.player.x - 6,
-        y: L.player.y - 16,
-        w: L.player.w + 12,
-        h: L.player.h + 24,
-        labelEn: 'Lofi Vinyl Turntable · Click to Play / Pause',
-        labelZh: 'Lofi 黑胶唱片机 · 点击播放 / 暂停'
+        x: L.radio.x - 2,
+        y: L.radio.y - 3,
+        w: L.radio.w + 4,
+        h: L.radio.h + 5,
+        labelEn: 'Vintage Shelf Radio · Click to Play / Pause Lofi',
+        labelZh: '复古木壳收音机 · 点击播放 / 暂停音乐'
       }
     );
     return zones;
   }
 
-  function addFloatHint(x, y, text) {
-    floatHints.push({ x, y, text, life: 1.0 });
+  function addFloatHint(pxX, pxY, text) {
+    floatHints.push({ pxX, pxY, text, life: 1.0 });
   }
 
   function feedFish() {
     const { tank } = getLayout();
     if (window.studyAudio) window.studyAudio.sfxBubble();
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       fishFoods.push({
-        rx: 0.22 + Math.random() * 0.56,
+        rx: 0.18 + Math.random() * 0.64,
         ry: 0.14 + Math.random() * 0.06,
         eaten: false
       });
     }
-    addFloatHint(tank.x + tank.w * 0.5, tank.y - 14, tStr('Sprinkled fish food!', '撒了鱼食 ♪'));
+    addFloatHint(tank.x + tank.w * 0.5, tank.y - 16, tStr('Sprinkled fish food!', '撒了鱼食 ♪'));
     schedule();
   }
 
   function petCat() {
     const { cat } = getLayout();
     if (window.studyAudio) window.studyAudio.sfxPurr();
-    catState.petTimer = 2.6;
+    catState.petTimer = 2.8;
     catState.hearts.push({
-      x: cat.cx + (Math.random() - 0.5) * 34,
-      y: cat.cy - 66,
+      x: cat.cx - 14 + (Math.random() - 0.5) * 20,
+      y: cat.cy - 20,
       life: 1.0
     });
-    addFloatHint(cat.cx, cat.cy - 92, tStr('Purrrr… ♥', '呼噜呼噜… ♥'));
+    addFloatHint(cat.cx - 6, cat.cy - 28, tStr('Purrrr… ♥', '呼噜呼噜… ♥'));
     schedule();
   }
 
-  // Draw the central double-hung window & time-evolving night townscape (20:00 -> 04:00)
-  function drawCentralWindow(L, tNight, time) {
-    const { x: wx, y: wy, w: ww, h: wh } = L.win;
-
-    let topRGB, midRGB, botRGB;
-    if (tNight < 0.36) {
-      const k = tNight / 0.36;
-      topRGB = lerpHexColors([38, 56, 108], [18, 28, 62], k);
-      midRGB = lerpHexColors([84, 72, 122], [30, 46, 86], k);
-      botRGB = lerpHexColors([186, 114, 92], [48, 64, 104], k);
-    } else {
-      const k = (tNight - 0.36) / 0.64;
-      topRGB = lerpHexColors([18, 28, 62], [7, 10, 20], k);
-      midRGB = lerpHexColors([30, 46, 86], [12, 18, 34], k);
-      botRGB = lerpHexColors([48, 64, 104], [20, 26, 44], k);
-    }
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(wx, wy, ww, wh);
-    ctx.clip();
-
-    const skyGrad = ctx.createLinearGradient(0, wy, 0, wy + wh);
-    skyGrad.addColorStop(0, rgbStr(topRGB));
-    skyGrad.addColorStop(0.55, rgbStr(midRGB));
-    skyGrad.addColorStop(1, rgbStr(botRGB));
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(wx, wy, ww, wh);
-
-    const starAlpha = Math.max(0.12, Math.min(1, tNight * 1.8));
-    for (const s of skyStars) {
-      const tw = 0.5 + 0.5 * Math.sin(time * 1.9 + s.phase);
-      ctx.fillStyle = `rgba(238, 244, 255, ${starAlpha * tw * 0.85})`;
-      ctx.beginPath();
-      ctx.arc(wx + s.u * ww, wy + s.v * wh, s.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Crescent Moon arcing smoothly from 20:00 (left) -> 04:00 (right), reversing smoothly on rewind!
-    const moonX = wx + ww * lerp(0.18, 0.82, tNight);
-    const moonY = wy + wh * (0.42 - Math.sin(tNight * Math.PI * 0.86 + 0.14) * 0.25);
-    ctx.save();
-    const moonGlow = ctx.createRadialGradient(moonX, moonY, 4, moonX, moonY, 44);
-    moonGlow.addColorStop(0, 'rgba(255, 244, 204, 0.36)');
-    moonGlow.addColorStop(1, 'rgba(255, 244, 204, 0)');
-    ctx.fillStyle = moonGlow;
-    ctx.beginPath();
-    ctx.arc(moonX, moonY, 44, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#fdf2cc';
-    ctx.beginPath();
-    ctx.arc(moonX, moonY, 16.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = rgbStr(lerpHexColors(topRGB, midRGB, 0.45));
-    ctx.beginPath();
-    ctx.arc(moonX + 6.2, moonY - 3.4, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Distant hillside & village rooftops
-    const hillCol1 = rgbStr(lerpHexColors([42, 48, 78], [14, 18, 32], tNight));
-    const hillCol2 = rgbStr(lerpHexColors([30, 34, 58], [10, 13, 24], tNight));
-    ctx.fillStyle = hillCol1;
-    ctx.beginPath();
-    ctx.moveTo(wx, wy + wh);
-    ctx.lineTo(wx, wy + wh * 0.52);
-    ctx.quadraticCurveTo(wx + ww * 0.28, wy + wh * 0.38, wx + ww * 0.56, wy + wh * 0.48);
-    ctx.quadraticCurveTo(wx + ww * 0.82, wy + wh * 0.56, wx + ww, wy + wh * 0.41);
-    ctx.lineTo(wx + ww, wy + wh);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = hillCol2;
-    ctx.beginPath();
-    ctx.moveTo(wx, wy + wh);
-    ctx.lineTo(wx, wy + wh * 0.64);
-    for (let rx = 0; rx <= ww; rx += 36) {
-      const roofH = ((rx * 17) % 32) + 10;
-      ctx.lineTo(wx + rx, wy + wh * 0.68 - roofH);
-      ctx.lineTo(wx + rx + 24, wy + wh * 0.68 - roofH);
-    }
-    ctx.lineTo(wx + ww, wy + wh);
-    ctx.closePath();
-    ctx.fill();
-
-    for (const tl of townLights) {
-      if (tNight >= tl.sleepAt) continue;
-      ctx.fillStyle = tl.warm ? 'rgba(255, 206, 122, 0.88)' : 'rgba(150, 208, 245, 0.78)';
-      ctx.fillRect(wx + tl.u * ww, wy + tl.v * wh, tl.w, tl.h);
-    }
-
-    const stringAlpha = lerp(0.85, 0.22, tNight);
-    ctx.strokeStyle = 'rgba(30, 24, 28, 0.55)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(wx, wy + 245);
-    ctx.quadraticCurveTo(wx + ww * 0.5, wy + 288, wx + ww, wy + 252);
-    ctx.stroke();
-    for (let i = 1; i <= 9; i++) {
-      const u = i / 10;
-      const bx = wx + ww * u;
-      const by = (1 - u) * (1 - u) * (wy + 245) + 2 * (1 - u) * u * (wy + 288) + u * u * (wy + 252);
-      ctx.fillStyle = `rgba(255, 214, 136, ${stringAlpha})`;
-      ctx.beginPath();
-      ctx.arc(bx, by + 3, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const raining = window.studyAudio && window.studyAudio.isRaining();
-    for (const m of nightMotes) {
-      const mx = wx + ((m.u + time * m.speedX + 2) % 1) * ww;
-      const my = wy + ((m.v + time * (raining ? m.speedY * 5.5 : m.speedY)) % 1) * wh;
-      if (raining) {
-        ctx.strokeStyle = 'rgba(190, 216, 245, 0.36)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(mx, my);
-        ctx.lineTo(mx - 4, my + 14);
-        ctx.stroke();
-      } else {
-        const pulse = 0.4 + 0.6 * Math.sin(time * 1.5 + m.phase);
-        ctx.fillStyle = `rgba(235, 242, 255, ${0.45 * pulse})`;
-        ctx.beginPath();
-        ctx.arc(mx, my, m.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-
-    // Window frame, transom rail & broad sill
-    ctx.strokeStyle = '#221818';
-    ctx.lineWidth = 13;
-    ctx.strokeRect(wx, wy, ww, wh);
-    ctx.fillStyle = '#332524';
-    ctx.fillRect(wx - 6, wy + 150, ww + 12, 20);
-    ctx.strokeStyle = '#1d1414';
-    ctx.lineWidth = 2.4;
-    ctx.strokeRect(wx - 6, wy + 150, ww + 12, 20);
-    ctx.fillRect(wx + ww * 0.5 - 7, wy, 14, 152);
-    ctx.fillStyle = '#b98352';
-    roundRect(wx + ww * 0.25 - 11, wy + 156, 22, 6, 3);
-    ctx.fill();
-    roundRect(wx + ww * 0.75 - 11, wy + 156, 22, 6, 3);
-    ctx.fill();
-    ctx.fillStyle = '#3d2c2a';
-    ctx.fillRect(wx - 16, wy + wh - 4, ww + 32, 22);
-    ctx.strokeStyle = '#1c1313';
-    ctx.strokeRect(wx - 16, wy + wh - 4, ww + 32, 22);
+  // Soft pixel-quantized radial warm light glow drawn directly onto low-res pxCanvas
+  function drawPixelGlow(cx, cy, radius, rgbaInner) {
+    const ix = Math.round(cx), iy = Math.round(cy), ir = Math.max(2, Math.round(radius));
+    const g = pctx.createRadialGradient(ix, iy, 1, ix, iy, ir);
+    g.addColorStop(0, rgbaInner);
+    g.addColorStop(1, 'rgba(255, 200, 110, 0)');
+    pctx.fillStyle = g;
+    pctx.fillRect(ix - ir, iy - ir, ir * 2, ir * 2);
   }
 
-  // Draw Left & Right Tall Walnut Bookcases (extending upward for tall/portrait viewports!)
-  function drawBookcases(L, time) {
-    const { caseW } = L;
-    const cases = [
-      { x: 0, w: caseW, side: 'L' },
-      { x: stageW - caseW, w: caseW, side: 'R' }
-    ];
+  /* ==========================================================================
+     1. 4-PANE FROSTED WINTER WINDOW + STREETLAMP + SNOWY COTTAGES + SNOWFALL
+     ========================================================================== */
+  function drawSnowyWindow(L, tNight, time) {
+    const { x: wx, y: wy, w: ww, h: wh } = L.win;
 
-    for (const c of cases) {
-      // Extend bookcase carpentry up to y = -280 so tall narrow panes have seamless floor-to-ceiling bookshelves!
-      ctx.fillStyle = '#2e201e';
-      ctx.fillRect(c.x, -280, c.w, 900);
-      ctx.fillStyle = '#211615';
-      ctx.fillRect(c.x + 12, -268, c.w - 24, 875);
+    // Winter night sky palette (20:00 soft dusty slate-blue -> 04:00 deep midnight obsidian-navy)
+    const skyTop = lerpRGB([39, 53, 74], [12, 17, 28], tNight);
+    const skyMid = lerpRGB([56, 74, 98], [19, 27, 43], tNight);
+    const skyBot = lerpRGB([77, 97, 122], [29, 39, 58], tNight);
 
-      // Extra upper attic shelf plank for tall viewports (y = 54)
-      for (const yb of [-82, 54, ...shelfBottoms]) {
-        ctx.fillStyle = '#4c332c';
-        ctx.fillRect(c.x + 10, yb, c.w - 20, 14);
-        ctx.strokeStyle = '#1b1110';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(c.x + 10, yb, c.w - 20, 14);
-      }
-
-      // Decorative high attic books on y = 54 (above top HUD) so tall viewports look lush
-      let ax = c.x + 18;
-      while (ax < c.x + c.w - 36) {
-        const aw = 20;
-        const ah = 84 + ((ax * 13) % 22);
-        ctx.fillStyle = ((ax / 20) | 0) % 2 === 0 ? '#5c4138' : '#3d4d59';
-        roundRect(ax, 54 - ah, aw, ah, 2);
-        ctx.fill();
-        ctx.strokeStyle = '#1a1110';
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-        ax += 23;
-      }
-
-      // Warm Brass Archive Plaque on each bookcase so bookshelves stand out as the core interactive entry!
-      const plaqueW = Math.min(c.w - 36, 176);
-      const plaqueX = c.x + (c.w - plaqueW) * 0.5;
-      const plaqueY = 63;
-      const pulse = !hasOpenedAnyBook ? (0.75 + 0.25 * Math.sin(time * 3.2)) : 0.65;
-      ctx.fillStyle = 'rgba(46, 31, 24, 0.94)';
-      ctx.strokeStyle = `rgba(238, 198, 122, ${pulse})`;
-      ctx.lineWidth = 1.6;
-      roundRect(plaqueX, plaqueY, plaqueW, 20, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#f5dfb0';
-      ctx.font = '600 10.5px "IBM Plex Mono", "PingFang SC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const plaqueTxt = c.side === 'L'
-        ? tStr('📚 ARCHIVE I–IV · PICK BOOK', '📚 左侧书架 · 点击抽书')
-        : tStr('📚 ARCHIVE V–VIII · PICK BOOK', '📚 右侧书架 · 点击抽书');
-      ctx.fillText(plaqueTxt, plaqueX + plaqueW * 0.5, plaqueY + 10.5);
-      ctx.textBaseline = 'alphabetic';
+    // Paint sky in crisp horizontal pixel bands (classic pixel-art sky banding!)
+    const bands = 14;
+    for (let b = 0; b < bands; b++) {
+      const k = b / (bands - 1);
+      const col = k < 0.55 ? lerpRGB(skyTop, skyMid, k / 0.55) : lerpRGB(skyMid, skyBot, (k - 0.55) / 0.45);
+      const by0 = wy + Math.floor((b / bands) * wh);
+      const by1 = wy + Math.floor(((b + 1) / bands) * wh);
+      px(wx, by0, ww, by1 - by0 + 1, rgb(col));
     }
 
-    // Draw EVERY book on both bookcases (all clickable!)
+    pctx.save();
+    pctx.beginPath();
+    pctx.rect(wx + 4, wy + 2, ww - 8, wh - 10);
+    pctx.clip();
+
+    // Twinkling pixel stars emerging deeper into the night
+    const starAlpha = clamp01(0.2 + tNight * 0.85);
+    for (const s of skyStars) {
+      if (Math.sin(time * 1.8 + s.phase) > -0.2) {
+        dot(wx + s.u * ww, wy + s.v * wh, `rgba(226, 238, 252, ${starAlpha * 0.75})`);
+      }
+    }
+
+    // Pixel Crescent Moon arcing across upper panes from 20:00 -> 04:00 (reverses on rewind!)
+    const moonX = Math.round(wx + ww * lerp(0.22, 0.80, tNight));
+    const moonY = Math.round(wy + 12 + (1 - Math.sin(tNight * Math.PI * 0.85 + 0.15)) * 18);
+    drawPixelGlow(moonX, moonY, 15, 'rgba(255, 240, 196, 0.25)');
+    pxOval(moonX, moonY, 5, 5, '#faecc4');
+    pxOval(moonX + 2, moonY - 1, 4, 4, rgb(lerpRGB(skyTop, skyMid, 0.4)));
+
+    // Distant snowy pine hills
+    const snowDark = rgb(lerpRGB([82, 102, 126], [34, 46, 66], tNight));
+    const snowMid = rgb(lerpRGB([116, 138, 162], [50, 65, 90], tNight));
+    const snowBright = rgb(lerpRGB([154, 176, 198], [68, 86, 114], tNight));
+    for (let x = 0; x < ww; x++) {
+      const h1 = Math.round(108 + Math.sin(x * 0.045) * 8 + Math.cos(x * 0.02) * 5);
+      px(wx + x, wy + h1, 1, wh - h1, snowDark);
+    }
+
+    // Cozy Snow-Roofed Cottages on right & center-left (matching reference image!)
+    const houseWall = rgb(lerpRGB([48, 56, 72], [22, 27, 38], tNight));
+    const c1x = wx + Math.round(ww * 0.54);
+    const c1y = wy + 96;
+    // Cottage 1 body & snowy gable roof
+    px(c1x, c1y + 10, 38, 32, houseWall);
+    pxPoly([[c1x - 3, c1y + 11], [c1x + 19, c1y], [c1x + 41, c1y + 11]], snowBright);
+    px(c1x + 29, c1y - 2, 5, 8, houseWall); // chimney
+    px(c1x + 28, c1y - 3, 7, 2, snowBright);
+
+    // Cottage 2 further back
+    const c2x = wx + Math.round(ww * 0.30);
+    const c2y = wy + 104;
+    px(c2x, c2y + 8, 26, 22, houseWall);
+    pxPoly([[c2x - 2, c2y + 9], [c2x + 13, c2y + 1], [c2x + 28, c2y + 9]], snowMid);
+
+    // Warm Cottage Windows (go to sleep one by one as clock approaches 04:00!)
+    if (tNight < 0.78) {
+      drawPixelGlow(c1x + 18, c1y + 23, 14, 'rgba(255, 196, 102, 0.28)');
+      px(c1x + 11, c1y + 18, 5, 7, '#f5be67');
+      px(c1x + 18, c1y + 18, 5, 7, '#e8a84d');
+    }
+    if (tNight < 0.52) {
+      px(c1x + 15, c1y + 7, 4, 4, '#f2ba63'); // attic window
+      px(c2x + 8, c2y + 13, 4, 5, '#e8a84d');
+      px(c2x + 15, c2y + 13, 4, 5, '#dba048');
+    }
+
+    // Foreground snowy ground drift & wooden picket fence
+    for (let x = 0; x < ww; x++) {
+      const sy = Math.round(135 + Math.sin(x * 0.06 + 1) * 4);
+      px(wx + x, wy + sy, 1, wh - sy, snowMid);
+      px(wx + x, wy + sy, 1, 2, snowBright);
+    }
+    const fenceCol = rgb(lerpRGB([58, 52, 60], [26, 25, 34], tNight));
+    for (let fx = c1x - 8; fx < c1x + 48; fx += 5) {
+      px(fx, wy + 131, 2, 10, fenceCol);
+      px(fx, wy + 130, 2, 1, snowBright);
+    }
+    px(c1x - 8, wy + 134, 56, 1, fenceCol);
+
+    // Bare snow-dusted winter trees on left & right outside window (with snow resting on branches!)
+    const treeCol = rgb(lerpRGB([44, 46, 58], [20, 22, 30], tNight));
+    pxLine(wx + 12, wy + 136, wx + 18, wy + 16, treeCol, 3);
+    pxLine(wx + 16, wy + 54, wx + 36, wy + 24, treeCol, 2);
+    pxLine(wx + 16, wy + 53, wx + 36, wy + 23, snowMid, 1);
+    pxLine(wx + 25, wy + 39, wx + 44, wy + 31, treeCol, 1);
+    pxLine(wx + 25, wy + 38, wx + 44, wy + 30, snowBright, 1);
+    pxLine(wx + 15, wy + 78, wx + 38, wy + 64, treeCol, 1);
+    pxLine(wx + 15, wy + 77, wx + 38, wy + 63, snowMid, 1);
+    const rtx = wx + ww - 22;
+    pxLine(rtx, wy + 138, rtx - 4, wy + 68, treeCol, 2);
+    pxLine(rtx - 3, wy + 96, rtx - 20, wy + 76, treeCol, 1);
+    pxLine(rtx - 3, wy + 95, rtx - 20, wy + 75, snowMid, 1);
+    pxLine(rtx - 2, wy + 88, rtx + 12, wy + 70, treeCol, 1);
+    pxLine(rtx - 2, wy + 87, rtx + 12, wy + 69, snowMid, 1);
+
+    // Glowing Vintage Streetlamp on left snowbank (1:1 from reference image!)
+    const lampPostX = wx + Math.round(ww * 0.16);
+    const lampTopY = wy + 88;
+    px(lampPostX, lampTopY + 9, 2, 46, '#262936');
+    px(lampPostX - 3, lampTopY, 8, 2, '#262936');
+    px(lampPostX - 1, lampTopY - 2, 4, 2, snowBright);
+    px(lampPostX - 2, lampTopY + 2, 6, 6, '#ffe394');
+    px(lampPostX - 1, lampTopY + 3, 4, 4, '#fff9d6');
+    drawPixelGlow(lampPostX + 1, lampTopY + 5, 24, 'rgba(255, 204, 112, 0.42)');
+
+    // Outdoor warm string lights strung between cottage and right tree
+    const outStringAlpha = lerp(0.9, 0.3, tNight);
+    for (let i = 0; i <= 6; i++) {
+      const u = i / 6;
+      const sx = Math.round(lerp(c1x + 6, rtx - 2, u));
+      const sy = Math.round(wy + 104 + Math.sin(u * Math.PI) * 7);
+      dot(sx, sy, '#2b2833');
+      if (i > 0 && i < 6) {
+        dot(sx, sy + 1, `rgba(255, 216, 132, ${outStringAlpha})`);
+      }
+    }
+
+    // Falling Pixel Snowflakes (gentle snowfall always; fuller wind-swept snow when Snow button active!)
+    const snowWindOn = window.studyAudio && window.studyAudio.isRaining();
+    for (const sf of snowflakes) {
+      if (sf.extraOnly && !snowWindOn) continue;
+      const spd = snowWindOn ? sf.speedY * 1.85 : sf.speedY;
+      const drift = snowWindOn ? time * 0.08 : 0;
+      const u = (sf.u + Math.sin(time * sf.swayFreq + sf.phase) * sf.swayAmp - drift + 10) % 1;
+      const v = (sf.v + time * spd) % 1;
+      const fx = Math.round(wx + 5 + u * (ww - 10));
+      const fy = Math.round(wy + 3 + v * (wh - 12));
+      px(fx, fy, sf.size, sf.size, sf.size > 1 ? 'rgba(240, 247, 255, 0.92)' : 'rgba(206, 224, 244, 0.78)');
+    }
+
+    pctx.restore();
+
+    // Lacy Pixel Frost / Ice Crystals around corners of each casement pane (matching reference!)
+    const midX = wx + Math.floor(ww * 0.5);
+    const railY = wy + 46;
+    const subCrossY = wy + 104;
+    const leftSubX = wx + Math.floor((midX - wx) * 0.5);
+    const rightSubX = midX + Math.floor((wx + ww - midX) * 0.5);
+
+    function frostPane(px0, py0, pw0, ph0) {
+      // Soft cloudy organic snow-frost around pane edges & corners (matching reference!)
+      const mist = 'rgba(154, 180, 206, 0.24)';
+      const soft = 'rgba(188, 212, 234, 0.42)';
+      const crisp = 'rgba(224, 238, 252, 0.65)';
+      // Soft misty border along all 4 edges
+      px(px0, py0, pw0, 2, mist);
+      px(px0, py0 + ph0 - 4, pw0, 4, mist);
+      px(px0, py0, 2, ph0, mist);
+      px(px0 + pw0 - 2, py0, 2, ph0, mist);
+      // Fluffy snow drift settled at bottom of pane
+      px(px0 + 1, py0 + ph0 - 2, pw0 - 2, 2, soft);
+      for (let x = px0 + 1; x < px0 + pw0 - 1; x += 2) {
+        const bump = ((x * 7 + py0) % 3 === 0) ? 1 : 0;
+        px(x, py0 + ph0 - 2 - bump, 2, 1 + bump, crisp);
+      }
+      // Organic rounded frost clusters in the 4 corners
+      const corners = [
+        [px0, py0, 1, 1],
+        [px0 + pw0 - 1, py0, -1, 1],
+        [px0, py0 + ph0 - 1, 1, -1],
+        [px0 + pw0 - 1, py0 + ph0 - 1, -1, -1]
+      ];
+      for (const [cx, cy, dx, dy] of corners) {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7 - r; c++) {
+            if (r + c < 4) dot(cx + dx * c, cy + dy * r, soft);
+            else if ((r + c) % 2 === 0) dot(cx + dx * c, cy + dy * r, mist);
+          }
+        }
+        dot(cx + dx, cy + dy, crisp);
+        dot(cx + dx * 2, cy + dy, crisp);
+        dot(cx + dx, cy + dy * 2, crisp);
+      }
+    }
+
+    // Apply pixel frost to upper & lower 2x2 panes of both casements
+    frostPane(wx + 5, wy + 3, leftSubX - (wx + 5) - 1, railY - (wy + 3));
+    frostPane(leftSubX + 2, wy + 3, (midX - 4) - (leftSubX + 2), railY - (wy + 3));
+    frostPane(midX + 5, wy + 3, rightSubX - (midX + 5) - 1, railY - (wy + 3));
+    frostPane(rightSubX + 2, wy + 3, (wx + ww - 5) - (rightSubX + 2), railY - (wy + 3));
+
+    frostPane(wx + 5, railY + 7, leftSubX - (wx + 5) - 1, subCrossY - (railY + 7));
+    frostPane(leftSubX + 2, railY + 7, (midX - 4) - (leftSubX + 2), subCrossY - (railY + 7));
+    frostPane(wx + 5, subCrossY + 3, leftSubX - (wx + 5) - 1, (wy + wh - 8) - (subCrossY + 3));
+    frostPane(leftSubX + 2, subCrossY + 3, (midX - 4) - (leftSubX + 2), (wy + wh - 8) - (subCrossY + 3));
+
+    frostPane(midX + 5, railY + 7, rightSubX - (midX + 5) - 1, subCrossY - (railY + 7));
+    frostPane(rightSubX + 2, railY + 7, (wx + ww - 5) - (rightSubX + 2), subCrossY - (railY + 7));
+    frostPane(midX + 5, subCrossY + 3, rightSubX - (midX + 5) - 1, (wy + wh - 8) - (subCrossY + 3));
+    frostPane(rightSubX + 2, subCrossY + 3, (wx + ww - 5) - (rightSubX + 2), (wy + wh - 8) - (subCrossY + 3));
+
+    // Warm Wooden Casement Frames, Cross Muntins & Brass Handle (soft cocoa/walnut pixel woodwork!)
+    const wDark = '#38231d';
+    const wMid = '#5c3b2e';
+    const wLight = '#78503e';
+    // Outer frame
+    px(wx, wy, ww, 4, wMid);
+    px(wx, wy + wh - 8, ww, 8, wMid);
+    px(wx, wy, 5, wh, wMid);
+    px(wx + ww - 5, wy, 5, wh, wMid);
+    // Center vertical casement stile
+    px(midX - 4, wy, 9, wh - 6, wMid);
+    px(midX - 4, wy, 1, wh - 6, wDark);
+    px(midX, wy, 1, wh - 6, wDark);
+    px(midX + 4, wy, 1, wh - 6, wDark);
+    px(midX - 3, wy + 2, 2, wh - 10, wLight);
+    // Horizontal transom meeting rail
+    px(wx + 4, railY, ww - 8, 7, wMid);
+    px(wx + 4, railY, ww - 8, 1, wDark);
+    px(wx + 4, railY + 6, ww - 8, 1, wDark);
+    px(wx + 5, railY + 1, ww - 10, 1, wLight);
+    // Thin inner cross muntins
+    px(leftSubX, wy + 3, 2, wh - 11, wMid);
+    px(rightSubX, wy + 3, 2, wh - 11, wMid);
+    px(wx + 5, subCrossY, midX - wx - 9, 3, wMid);
+    px(midX + 5, subCrossY, wx + ww - midX - 10, 3, wMid);
+
+    // Brass casement latch handle on center stile + sash lifts
+    px(midX - 1, subCrossY - 7, 3, 11, '#b88652');
+    px(midX, subCrossY - 5, 1, 8, '#e3b878');
+    px(leftSubX - 3, railY + 2, 7, 2, '#b88652');
+    px(rightSubX - 3, railY + 2, 7, 2, '#b88652');
+
+    // Broad Wooden Window Sill + Sill Knick-Knacks (small notebook, pencil cup & sill plant matching reference!)
+    const sillY = wy + wh - 3;
+    px(wx - 4, sillY, ww + 8, 7, wLight);
+    px(wx - 4, sillY, ww + 8, 1, '#94654e');
+    px(wx - 4, sillY + 5, ww + 8, 2, wDark);
+
+    // Little closed book & chalk on left sill
+    px(wx + 18, sillY - 3, 15, 4, '#6e6459');
+    px(wx + 19, sillY - 2, 13, 1, '#dfd3be');
+    px(wx + 37, sillY - 1, 5, 2, '#d47c59');
+
+    // Glass pencil cup + 2 wooden pencils & small terracotta leafy plant on right sill
+    const cupX = wx + ww - 36;
+    px(cupX, sillY - 9, 7, 10, 'rgba(182, 198, 206, 0.55)');
+    px(cupX, sillY - 2, 7, 3, '#8a7962');
+    pxLine(cupX + 1, sillY - 8, cupX, sillY - 15, '#d99c4e', 1);
+    pxLine(cupX + 5, sillY - 8, cupX + 6, sillY - 15, '#c77d3e', 1);
+
+    const spX = wx + ww - 22;
+    pxPoly([[spX, sillY - 11], [spX + 13, sillY - 11], [spX + 11, sillY], [spX + 2, sillY]], '#8c4b36', '#4a261b');
+    px(spX - 1, sillY - 13, 15, 3, '#9e563e');
+    const leafSpots = [[2, -16], [6, -19], [10, -16], [4, -14], [8, -15], [0, -14], [12, -14]];
+    for (const [lx, ly] of leafSpots) {
+      pxOval(spX + lx, sillY + ly, 3, 2, lx % 4 === 0 ? '#68944c' : '#4a7337');
+    }
+  }
+
+  /* ==========================================================================
+     2. WARM WOODEN BOOKCASES + FAIRY STRING LIGHTS + BOOKS + COZY PROPS
+     ========================================================================== */
+  function drawBookcases(L, time) {
+    const { caseW } = L;
+    const wBack = '#34211c';
+    const wFrame = '#5e3d2e';
+    const wTrim = '#78503d';
+    const wEdge = '#2b1a16';
+
+    const sides = [
+      { x: 0, w: caseW, side: 'L' },
+      { x: pw - caseW, w: caseW, side: 'R' }
+    ];
+
+    for (const c of sides) {
+      // Full-height bookcase body (extends -yOff..fullPh for tall portrait side-panes!)
+      px(c.x, 0, c.w, yOff + 194, wFrame);
+      px(c.x + 5, 0, c.w - 10, yOff + 188, wBack);
+      // Inner vertical side pillars with warm bevel
+      px(c.x + c.w - 5, 0, 5, yOff + 194, wFrame);
+      px(c.x, 0, 5, yOff + 194, wFrame);
+      px(c.side === 'L' ? c.x + c.w - 5 : c.x, 0, 1, yOff + 194, wTrim);
+      px(c.side === 'L' ? c.x + c.w - 1 : c.x, 0, 1, yOff + 194, wEdge);
+
+      // Extra attic shelf rows if tall side-pane (yOff > 20)
+      for (let ay = yOff - 21; ay > 6; ay -= 46) {
+        px(c.x + 4, ay, c.w - 8, 5, wTrim);
+        px(c.x + 4, ay + 4, c.w - 8, 1, wEdge);
+        for (let bx = c.x + 7; bx < c.x + c.w - 13; bx += 7) {
+          const bh = 18 + ((bx * 7) % 6);
+          px(bx, ay - bh, 6, bh, ((bx / 7) | 0) % 2 ? '#6e4338' : '#435463');
+        }
+      }
+
+      // Main 4 shelf planks
+      for (const localY of shelfRowsY) {
+        const sy = yOff + localY;
+        px(c.x + 4, sy, c.w - 8, 5, wTrim);
+        px(c.x + 4, sy, c.w - 8, 1, '#91634c');
+        px(c.x + 4, sy + 4, c.w - 8, 1, wEdge);
+      }
+
+      // Right bookcase lower drawers (matching reference bottom-right!)
+      if (c.side === 'R') {
+        const dy = yOff + 176;
+        const dw = Math.floor((c.w - 12) * 0.5);
+        for (let d = 0; d < 2; d++) {
+          const dx = c.x + 5 + d * (dw + 2);
+          px(dx, dy, dw, 16, '#573729');
+          px(dx, dy, dw, 1, '#734b39');
+          px(dx, dy + 15, dw, 1, wEdge);
+          px(dx + Math.floor(dw * 0.5) - 4, dy + 7, 8, 2, '#b88652');
+        }
+      }
+    }
+
+    // Cozy Shelf Knick-Knacks (1:1 from reference!)
+    // Left Row 1: Trailing green pothos plant + 2 tiny framed pixel botanical pictures
+    const lr1 = yOff + shelfRowsY[1];
+    pxPoly([[9, lr1 - 12], [21, lr1 - 12], [19, lr1], [11, lr1]], '#874c35', '#3d2118');
+    const vinePts = [[8, -15], [14, -17], [19, -15], [11, -12], [7, -8], [5, -3], [8, 2], [6, 7], [16, -10], [19, -5]];
+    for (const [vx, vy] of vinePts) {
+      pxOval(9 + vx, lr1 + vy, 3, 2, (vx + vy) % 2 === 0 ? '#5b8742' : '#41662e');
+    }
+    // Two tiny wooden picture frames on Left Row 1
+    if (caseW >= 78) {
+      for (let fi = 0; fi < 2; fi++) {
+        const fx = 28 + fi * 16;
+        if (fx + 12 < caseW - 8) {
+          px(fx, lr1 - 15, 12, 15, '#6b4432');
+          px(fx + 2, lr1 - 13, 8, 11, '#d9ccb4');
+          dot(fx + 5, lr1 - 9, fi === 0 ? '#65854c' : '#b85248');
+          dot(fx + 6, lr1 - 7, '#4d6b3a');
+        }
+      }
+    }
+    // Left Row 3: Small storage box with tiny sleeping cat figurine
+    const lr3 = yOff + shelfRowsY[3];
+    px(7, lr3 - 13, 15, 13, '#735848');
+    px(6, lr3 - 15, 17, 3, '#8a6b58');
+    pxOval(14, lr3 - 17, 4, 2, '#c9a679', '#4a3326');
+
+    // Right Row 1: Small white ceramic succulent pot
+    const rr1 = yOff + shelfRowsY[1];
+    const sucX = pw - caseW + 36;
+    px(sucX, rr1 - 9, 10, 9, '#dfd5c5');
+    px(sucX + 1, rr1 - 2, 8, 2, '#bfb29f');
+    pxLine(sucX + 5, rr1 - 9, sucX + 5, rr1 - 16, '#588242', 2);
+    pxLine(sucX + 3, rr1 - 9, sucX + 1, rr1 - 14, '#466b33', 2);
+    pxLine(sucX + 7, rr1 - 9, sucX + 9, rr1 - 14, '#6b9652', 2);
+
+    // Right Row 2: Corked apothecary glass jar
+    const rr2 = yOff + shelfRowsY[2];
+    const jarX = pw - 20;
+    px(jarX, rr2 - 11, 9, 11, 'rgba(186, 170, 154, 0.48)');
+    px(jarX + 1, rr2 - 6, 7, 5, '#7d4d38');
+    px(jarX + 2, rr2 - 13, 5, 2, '#9e6b49');
+
+    // Right Row 3: Vintage Pixel Shelf Radio Player (clickable!) + small framed picture
+    const rr3 = yOff + shelfRowsY[3];
+    const { radio } = L;
+    const playing = window.studyAudio && window.studyAudio.isPlaying();
+    const radioHover = !bookOpen && hoveredHit && hoveredHit.id === 'player';
+    px(radio.x, radio.y, radio.w, radio.h, radioHover ? '#966348' : '#784c36');
+    px(radio.x, radio.y, radio.w, 1, '#a37155');
+    px(radio.x + 2, radio.y + 3, 15, 11, '#3b2820');
+    // Speaker grille pixel dots
+    for (let gx = radio.x + 4; gx < radio.x + 16; gx += 2) {
+      for (let gy = radio.y + 5; gy < radio.y + 13; gy += 2) {
+        dot(gx, gy, '#8a6b56');
+      }
+    }
+    // Tuning dial & glowing LED
+    pxOval(radio.x + 22, radio.y + 7, 3, 3, '#d9c5a0', '#3b2820');
+    px(radio.x + 21, radio.y + 13, 2, 2, playing ? '#7be38e' : '#b85a46');
+    if (playing) {
+      const ny = Math.round(((time * 0.8) % 1) * 10);
+      dot(radio.x + 12, radio.y - 3 - ny, '#ffe49e');
+      dot(radio.x + 13, radio.y - 4 - ny, '#ffe49e');
+    }
+    // Tiny framed picture on far right of Row 3
+    if (pw - 22 > radio.x + radio.w + 26) {
+      px(pw - 21, rr3 - 15, 13, 15, '#6b4432');
+      px(pw - 19, rr3 - 13, 9, 11, '#cad6c9');
+      px(pw - 18, rr3 - 8, 7, 5, '#789668');
+    }
+
+    // Draw EVERY clickable book (vertical & horizontal stacks) across both bookcases!
     for (const b of shelfBooks) {
       if (bookOpen && activeBookKey === b.key) {
-        ctx.fillStyle = 'rgba(10, 7, 7, 0.68)';
-        ctx.fillRect(b.x + 2, b.y + 6, b.w - 4, b.h - 6);
+        px(b.x + 1, b.y + 2, Math.max(2, b.w - 2), b.h - 2, '#1f1310');
         continue;
       }
       const isHovered = !bookOpen && hoveredHit && hoveredHit.id === b.key;
-      const lift = isHovered ? -11 : 0;
-      ctx.save();
-      ctx.translate(0, lift);
+      const dy = isHovered ? -3 : 0;
 
-      ctx.fillStyle = b.color;
-      roundRect(b.x, b.y, b.w, b.h, b.featured ? 3 : 2);
-      ctx.fill();
-
-      // Spine highlight & crisp outline
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
-      ctx.fillRect(b.x + 2.5, b.y + 2, 4, b.h - 4);
-      ctx.strokeStyle = isHovered ? '#ffe59e' : '#1b1110';
-      ctx.lineWidth = isHovered ? 2.8 : 1.9;
-      roundRect(b.x, b.y, b.w, b.h, b.featured ? 3 : 2);
-      ctx.stroke();
-
-      if (b.featured) {
-        // Gold foil bands, Roman numeral & glowing brass stud on the 8 featured volumes
-        ctx.fillStyle = b.band;
-        ctx.fillRect(b.x + 3, b.y + 14, b.w - 6, 3.5);
-        ctx.fillRect(b.x + 3, b.y + b.h - 18, b.w - 6, 3.5);
-        ctx.font = '700 11px Georgia, serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(b.roman, b.x + b.w * 0.5, b.y + b.h * 0.53);
-
-        ctx.fillStyle = isHovered ? '#fff6d6' : 'rgba(248, 218, 146, 0.82)';
-        ctx.beginPath();
-        ctx.arc(b.x + b.w * 0.5, b.y + 27, 2.3, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (b.stripe) {
-        ctx.fillStyle = isHovered ? 'rgba(255, 230, 168, 0.7)' : 'rgba(232, 206, 152, 0.36)';
-        ctx.fillRect(b.x + 2, b.y + 12, b.w - 4, 3.5);
-        ctx.fillRect(b.x + 2, b.y + b.h - 14, b.w - 4, 2.5);
+      if (b.stacked) {
+        // 3 horizontal stacked pixel books with cream page edges!
+        const colors = [b.color, b.shade, '#87633a'];
+        const bh = 5;
+        for (let s = 0; s < 3; s++) {
+          const sy = b.y + dy + s * bh;
+          const inset = s === 0 ? 2 : 0;
+          px(b.x + inset, sy, b.w - inset, bh, colors[s]);
+          px(b.x + inset + 2, sy + 1, b.w - inset - 4, bh - 2, '#dfd2b8');
+          if (isHovered) px(b.x + inset, sy, b.w - inset, 1, '#ffe49c');
+        }
+        continue;
       }
 
-      ctx.restore();
+      // Vertical pixel book spine
+      px(b.x, b.y + dy, b.w, b.h, b.color);
+      px(b.x + b.w - 2, b.y + dy, 2, b.h, b.shade || '#3b241e');
+      px(b.x, b.y + dy, 1, b.h, 'rgba(255, 240, 210, 0.16)');
+
+      if (b.featured) {
+        // Gold foil bands + bright brass pixel stud on featured volumes I-VIII
+        px(b.x + 1, b.y + dy + 3, b.w - 2, 1, b.band);
+        px(b.x + 1, b.y + dy + b.h - 4, b.w - 2, 1, b.band);
+        px(b.x + Math.floor(b.w * 0.5) - 1, b.y + dy + 9, 2, 5, b.band);
+      } else if (b.stripe) {
+        px(b.x + 1, b.y + dy + 3, b.w - 2, 1, 'rgba(235, 206, 148, 0.45)');
+      }
+
+      if (isHovered) {
+        px(b.x, b.y + dy, b.w, 1, '#fff0b8');
+        px(b.x, b.y + dy, 1, b.h, '#fff0b8');
+        px(b.x + b.w - 1, b.y + dy, 1, b.h, '#fff0b8');
+      }
     }
 
-    // Cascading tropical leaves tucked neatly on far-left bookcase trim (kept left of featured Volume I!)
-    const leafLeaves = [
-      [8, 92, 74, 122], [10, 122, 82, 160], [8, 156, 76, 204], [8, 194, 64, 242]
-    ];
-    for (const [x0, y0, x1, y1] of leafLeaves) {
-      ctx.fillStyle = '#4e7346';
-      ctx.strokeStyle = '#1e281b';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.quadraticCurveTo((x0 + x1) * 0.58, y0 - 12, x1, y1);
-      ctx.quadraticCurveTo((x0 + x1) * 0.42, y1 + 9, x0, y0);
-      ctx.fill();
-      ctx.stroke();
+    // Draped Warm Golden Fairy String Lights across top shelves & down inner wooden posts (1:1 from reference!)
+    for (const c of sides) {
+      const innerPostX = c.side === 'L' ? (c.x + c.w - 3) : (c.x + 2);
+      const topWireY = yOff + 32;
+      // Draped horizontal swag under Row 0 plank
+      const x0 = c.side === 'L' ? 4 : (c.x + 4);
+      const x1 = c.side === 'L' ? (c.w - 3) : (pw - 4);
+      let prevX = x0, prevY = topWireY;
+      for (let i = 1; i <= 12; i++) {
+        const u = i / 12;
+        const wx = Math.round(lerp(x0, x1, u));
+        const wy = Math.round(topWireY + Math.sin(u * Math.PI) * 6);
+        pxLine(prevX, prevY, wx, wy, '#2e1c16', 1);
+        prevX = wx; prevY = wy;
+      }
+      for (let b = 1; b <= 4; b++) {
+        const u = b / 5;
+        const bx = Math.round(lerp(x0, x1, u));
+        const by = Math.round(topWireY + Math.sin(u * Math.PI) * 6) + 1;
+        const pulse = 0.32 + 0.08 * Math.sin(time * 2.4 + b);
+        drawPixelGlow(bx, by, 9, `rgba(255, 206, 118, ${pulse})`);
+        px(bx, by, 2, 2, '#fff5c0');
+      }
+
+      // Vertical fairy string cascading down inner bookcase pillar
+      pxLine(innerPostX, topWireY, innerPostX, yOff + 132, '#2e1c16', 1);
+      for (let vy = topWireY + 14; vy <= yOff + 126; vy += 22) {
+        const ox = c.side === 'L' ? 1 : -1;
+        drawPixelGlow(innerPostX + ox, vy, 8, 'rgba(255, 202, 112, 0.30)');
+        px(innerPostX + ox, vy, 2, 2, '#fff5c0');
+      }
     }
   }
 
-  function drawFishTank(L, dt, time) {
-    const { x, y, w, h } = L.tank;
+  /* ==========================================================================
+     3. 3D ISOMETRIC RECTANGULAR GLASS AQUARIUM + GOLDFISH + FEEDING
+     ========================================================================== */
+  function drawRectangularAquarium(L, dt, time) {
+    const { x, y, w, h, depth: d } = L.tank;
     const isHovered = !bookOpen && hoveredHit && hoveredHit.id === 'tank';
 
+    // Update food flakes & goldfish steering
     for (let i = fishFoods.length - 1; i >= 0; i--) {
       const f = fishFoods[i];
       f.ry += dt * 0.11;
-      if (f.ry > 0.86 || f.eaten) fishFoods.splice(i, 1);
+      if (f.ry > 0.84 || f.eaten) fishFoods.splice(i, 1);
     }
-
     for (const fish of fishes) {
-      let targetFood = null;
-      let bestDist = 99;
+      let targetFood = null, bestD = 99;
       for (const f of fishFoods) {
-        const d = Math.hypot(f.rx - fish.rx, f.ry - fish.ry);
-        if (d < bestDist) { bestDist = d; targetFood = f; }
+        const dist = Math.hypot(f.rx - fish.rx, f.ry - fish.ry);
+        if (dist < bestD) { bestD = dist; targetFood = f; }
       }
       if (targetFood && !reduced.matches) {
         const dx = targetFood.rx - fish.rx;
         const dy = targetFood.ry - fish.ry;
-        fish.vx = lerp(fish.vx, Math.sign(dx || 1) * 0.34, dt * 4);
-        fish.ry += Math.sign(dy) * Math.min(Math.abs(dy), dt * 0.32);
-        if (bestDist < 0.065) targetFood.eaten = true;
+        fish.vx = lerp(fish.vx, Math.sign(dx || 1) * 0.30, dt * 4);
+        fish.ry += Math.sign(dy) * Math.min(Math.abs(dy), dt * 0.28);
+        if (bestD < 0.07) targetFood.eaten = true;
       } else if (!reduced.matches) {
-        fish.ry += Math.sin(time * 1.4 + fish.phase) * dt * 0.035;
+        fish.ry += Math.sin(time * 1.4 + fish.phase) * dt * 0.03;
       }
       if (!reduced.matches) fish.rx += fish.vx * dt;
-      if (fish.rx < 0.16) { fish.rx = 0.16; fish.vx = Math.abs(fish.vx); }
-      if (fish.rx > 0.84) { fish.rx = 0.84; fish.vx = -Math.abs(fish.vx); }
-      fish.ry = Math.max(0.22, Math.min(0.80, fish.ry));
+      if (fish.rx < 0.15) { fish.rx = 0.15; fish.vx = Math.abs(fish.vx); }
+      if (fish.rx > 0.85) { fish.rx = 0.85; fish.vx = -Math.abs(fish.vx); }
+      fish.ry = Math.max(0.24, Math.min(0.76, fish.ry));
     }
 
-    ctx.fillStyle = 'rgba(34, 20, 14, 0.38)';
-    ctx.beginPath();
-    ctx.ellipse(x + w * 0.5, y + h + 2, w * 0.48, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Desk shadow beneath tank
+    pxPoly([[x - 2, y + h + 1], [x + w + 2, y + h + 1], [x + w + d + 3, y + h - d + 2], [x + d, y + h - d + 2]], 'rgba(34, 18, 12, 0.45)');
 
-    ctx.save();
-    roundRect(x, y + 16, w, h - 16, 24);
-    ctx.clip();
+    // Back-side water & filter pipe
+    // 1) Front glass water body
+    for (let row = 5; row < h - 4; row++) {
+      const k = (row - 5) / (h - 9);
+      const wCol = lerpRGB([112, 188, 204], [56, 122, 140], k);
+      px(x + 2, y + row, w - 4, 1, rgb(wCol));
+    }
+    // 2) Right 3D angled side-panel water body
+    pxPoly([
+      [x + w, y + 5],
+      [x + w + d, y + 5 - d],
+      [x + w + d, y + h - 4 - d],
+      [x + w, y + h - 4]
+    ], '#4a98ab');
+    // 3) Top water surface shimmer plane
+    pxPoly([
+      [x + 2, y + 5],
+      [x + w, y + 5],
+      [x + w + d - 1, y + 5 - d],
+      [x + d + 1, y + 5 - d]
+    ], '#92d5e3');
 
-    const waterGrad = ctx.createLinearGradient(x, y + 16, x, y + h);
-    waterGrad.addColorStop(0, 'rgba(130, 210, 226, 0.42)');
-    waterGrad.addColorStop(1, 'rgba(38, 108, 134, 0.68)');
-    ctx.fillStyle = waterGrad;
-    ctx.fillRect(x, y + 24, w, h - 24);
+    // Internal dark filter tube in back-left corner
+    px(x + 12, y + 7, 4, h - 22, '#2d4b54');
+    px(x + 11, y + 14, 6, 8, '#233b42');
 
-    const pebbles = [[22, 10], [42, 11], [62, 10], [82, 12], [98, 9]];
-    for (const [px, pr] of pebbles) {
-      ctx.fillStyle = '#3b5163';
-      ctx.beginPath();
-      ctx.ellipse(x + px, y + h - 8, pr, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
+    // Sandy gravel bed (front + right side) with pixel speckles
+    pxPoly([[x + 2, y + h - 13], [x + w - 1, y + h - 13], [x + w + d - 1, y + h - 13 - d], [x + d, y + h - 15]], '#c9a36d');
+    px(x + 2, y + h - 12, w - 3, 9, '#b58d58');
+    pxPoly([[x + w, y + h - 12], [x + w + d - 1, y + h - 12 - d], [x + w + d - 1, y + h - 4 - d], [x + w, y + h - 4]], '#916e42');
+    for (let sx = x + 4; sx < x + w - 4; sx += 4) {
+      dot(sx, y + h - 10 + (sx % 3), '#8c683d');
+      dot(sx + 2, y + h - 8, '#dfc08e');
     }
 
-    const stems = [24, 42, 58, 76, 92];
-    stems.forEach((sx, idx) => {
-      const sway = Math.sin(time * 1.5 + idx) * 2.8;
-      const topY = y + 58 + (idx % 2) * 16;
-      ctx.strokeStyle = idx % 2 === 0 ? '#a83338' : '#3d8a68';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.moveTo(x + sx, y + h - 10);
-      ctx.quadraticCurveTo(x + sx + sway, (y + h + topY) * 0.5, x + sx + sway * 1.3, topY);
-      ctx.stroke();
+    // Rounded grey river stones
+    pxOval(x + 20, y + h - 14, 7, 5, '#5d6970', '#3d464b');
+    pxOval(x + 19, y + h - 15, 4, 2, '#79868f');
+    pxOval(x + 31, y + h - 12, 6, 4, '#4e595f', '#363e42');
+    pxOval(x + w - 18, y + h - 13, 5, 3, '#637078');
 
-      for (let ly = y + h - 22; ly >= topY; ly -= 13) {
-        ctx.fillStyle = idx % 3 === 1 ? '#52ad82' : '#d6494e';
-        ctx.beginPath();
-        ctx.ellipse(x + sx + sway - 4.5, ly, 5.5, 3, -0.4, 0, Math.PI * 2);
-        ctx.ellipse(x + sx + sway + 4.5, ly - 3, 5.5, 3, 0.4, 0, Math.PI * 2);
-        ctx.fill();
+    // Swaying green pixel aquatic plants (left & right clusters matching reference!)
+    const plantBases = [x + 8, x + 12, x + 15, x + w - 12, x + w - 8];
+    plantBases.forEach((bx, idx) => {
+      const tall = idx < 3 ? 24 - (idx % 2) * 5 : 18 - (idx % 2) * 4;
+      for (let py = 0; py < tall; py++) {
+        const sway = Math.round(Math.sin(time * 1.7 + idx + py * 0.18) * 1.4);
+        const col = py > tall * 0.6 ? '#74ab5e' : (idx % 2 === 0 ? '#4f8042' : '#3d6633');
+        px(bx + sway, y + h - 12 - py, 2, 1, col);
       }
     });
+    // Small foreground grass tuft
+    for (let dx = -3; dx <= 3; dx += 2) {
+      pxLine(x + Math.round(w * 0.62), y + h - 10, x + Math.round(w * 0.62) + dx, y + h - 16, '#6ca356', 1);
+    }
 
+    // Rising 1px pixel bubbles
     for (const b of tankBubbles) {
-      const by = y + h - 16 - (((b.ry + time * b.speed) % 1) * (h - 46));
-      ctx.fillStyle = 'rgba(230, 250, 255, 0.65)';
-      ctx.beginPath();
-      ctx.arc(x + b.rx * w, by, b.r, 0, Math.PI * 2);
-      ctx.fill();
+      const by = Math.round(y + h - 15 - (((b.ry + time * b.speed) % 1) * (h - 24)));
+      dot(x + 4 + b.rx * (w - 8), by, 'rgba(228, 250, 255, 0.85)');
     }
 
+    // Sinking golden fish food pixels
     for (const f of fishFoods) {
-      ctx.fillStyle = '#ffe082';
-      ctx.beginPath();
-      ctx.arc(x + f.rx * w, y + 18 + f.ry * (h - 24), 2.5, 0, Math.PI * 2);
-      ctx.fill();
+      px(x + 4 + f.rx * (w - 8), y + 7 + f.ry * (h - 18), 2, 1, '#ffe280');
     }
 
+    // Swimming Pixel Goldfish!
     for (const fish of fishes) {
-      const fx = x + fish.rx * w;
-      const fy = y + 18 + fish.ry * (h - 24);
+      const fx = Math.round(x + 6 + fish.rx * (w - 12));
+      const fy = Math.round(y + 8 + fish.ry * (h - 20));
       const dir = fish.vx >= 0 ? 1 : -1;
-      const wag = Math.sin(time * 10 + fish.phase) * 2.5;
-      ctx.save();
-      ctx.translate(fx, fy);
-      ctx.scale(dir, 1);
-
-      ctx.fillStyle = fish.fin;
-      ctx.beginPath();
-      ctx.moveTo(-fish.size * 0.7, 0);
-      ctx.lineTo(-fish.size * 1.35, -fish.size * 0.48 + wag);
-      ctx.lineTo(-fish.size * 1.35, fish.size * 0.48 + wag);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = fish.color;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, fish.size * 0.85, fish.size * 0.48, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#1a1618';
-      ctx.beginPath();
-      ctx.arc(fish.size * 0.45, -1.2, 1.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const wag = Math.round(Math.sin(time * 9 + fish.phase));
+      // Flowing white-orange pixel tail
+      px(fx - dir * 4, fy - 1 + wag, 2, 3, fish.tail);
+      dot(fx - dir * 5, fy - 2 + wag, fish.tail);
+      dot(fx - dir * 5, fy + 2 + wag, fish.tail);
+      // Plump pixel goldfish body
+      px(fx - 2, fy - 1, 5, 3, fish.color);
+      px(fx - 1, fy - 2, 3, 1, fish.color);
+      px(fx - 1, fy + 1, 3, 1, fish.belly);
+      // Tiny dark eye
+      dot(fx + dir * 2, fy - 1, '#261814');
     }
-    ctx.restore();
 
-    ctx.strokeStyle = isHovered ? '#ffe59e' : 'rgba(225, 244, 250, 0.75)';
-    ctx.lineWidth = isHovered ? 3 : 2.2;
-    roundRect(x, y + 16, w, h - 16, 24);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.arc(x + 26, y + 42, 15, Math.PI, Math.PI * 1.45);
-    ctx.stroke();
-    ctx.fillStyle = '#e7d8b9';
-    ctx.strokeStyle = '#261a16';
-    ctx.lineWidth = 2.2;
-    roundRect(x + 22, y, w - 44, 18, 5);
-    ctx.fill();
-    ctx.stroke();
+    // Crisp 3D Isometric Matte-Slate Aquarium Rim & Glass Highlights!
+    const rimDark = isHovered ? '#ffe299' : '#23292e';
+    const rimMid = isHovered ? '#ffd478' : '#38424a';
+    const glassEdge = 'rgba(204, 240, 248, 0.65)';
+
+    // Bottom 3D black base trim
+    px(x, y + h - 4, w + 1, 4, rimDark);
+    px(x + 1, y + h - 3, w - 1, 1, rimMid);
+    pxLine(x + w, y + h - 4, x + w + d, y + h - 4 - d, rimMid, 2);
+    pxLine(x + w, y + h - 1, x + w + d, y + h - 1 - d, rimDark, 2);
+
+    // Vertical glass corners
+    px(x, y + 2, 2, h - 5, glassEdge);
+    px(x + w - 1, y + 2, 2, h - 5, '#b8e8f2');
+    px(x + w + d - 1, y + 2 - d, 2, h - 5, glassEdge);
+
+    // Top 3D rectangular black rim
+    pxLine(x, y, x + d, y - d, rimMid, 2);
+    pxLine(x + d, y - d, x + w + d, y - d, rimDark, 2);
+    pxLine(x + w, y, x + w + d, y - d, rimMid, 2);
+    px(x, y, w + 1, 3, rimDark);
+    px(x + 1, y + 1, w - 1, 1, rimMid);
+
+    // Diagonal glass sheen reflection on front pane
+    pxLine(x + 6, y + 12, x + 12, y + 6, 'rgba(235, 252, 255, 0.35)', 1);
   }
 
-  function drawDeskLamp(L) {
+  /* ==========================================================================
+     4. BRASS ARTICULATED DESK LAMP + CREAM CERAMIC MUG ON WOODEN COASTER
+     ========================================================================== */
+  function drawBrassLampAndMug(L, time, tNight) {
     const { bx, by, shadeX, shadeY } = L.lamp;
-    const isHovered = !bookOpen && hoveredHit && hoveredHit.id === 'lamp';
+    const lampHover = !bookOpen && hoveredHit && hoveredHit.id === 'lamp';
 
+    // Soft feathered warm golden lamp glow bathing the cat, mug steam & desk (no harsh triangle edges!)
     if (lampOn) {
-      const cone = ctx.createRadialGradient(shadeX + 30, shadeY + 52, 12, shadeX + 60, 560, 260);
-      cone.addColorStop(0, 'rgba(255, 236, 178, 0.55)');
-      cone.addColorStop(0.45, 'rgba(255, 198, 112, 0.22)');
-      cone.addColorStop(1, 'rgba(255, 180, 90, 0)');
-      ctx.fillStyle = cone;
-      ctx.beginPath();
-      ctx.arc(shadeX + 60, 540, 260, 0, Math.PI * 2);
-      ctx.fill();
+      drawPixelGlow(shadeX + 5, shadeY + 5, 26, 'rgba(255, 234, 168, 0.42)');
+      drawPixelGlow(shadeX + 24, shadeY + 34, 58, 'rgba(255, 206, 122, 0.24)');
+      drawPixelGlow(shadeX + 46, shadeY + 64, 78, 'rgba(255, 192, 104, 0.16)');
     }
 
-    ctx.strokeStyle = isHovered ? '#ffe59e' : '#241815';
-    ctx.lineWidth = 2.5;
+    // Stepped round brass/wood lamp base
+    const bOut = lampHover ? '#ffe49c' : '#3b241c';
+    pxOval(bx, by, 12, 4, '#7d5038', bOut);
+    pxOval(bx, by - 2, 10, 3, '#9c6848');
+    px(bx - 2, by - 6, 4, 4, '#b88558');
 
-    ctx.save();
-    ctx.strokeStyle = '#9c5a3c';
-    ctx.lineWidth = 9.5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(bx, by - 12);
-    ctx.lineTo(bx - 4, by - 150);
-    ctx.lineTo(bx + 54, by - 234);
-    ctx.stroke();
-    ctx.strokeStyle = '#241815';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
+    // Articulated double-rod brass arm up-left -> hinge -> up-right to dome shade
+    const jointX = bx - 9, jointY = shadeY + 20;
+    pxLine(bx - 1, by - 5, jointX, jointY, '#3b241c', 3);
+    pxLine(bx - 1, by - 5, jointX, jointY, '#b58354', 1);
+    pxLine(jointX, jointY, shadeX - 5, shadeY - 6, '#3b241c', 3);
+    pxLine(jointX, jointY, shadeX - 5, shadeY - 6, '#cc9966', 1);
+    pxOval(jointX, jointY, 2, 2, '#d4a36e', '#3b241c');
 
-    ctx.fillStyle = '#8b4e34';
-    roundRect(bx - 34, by - 14, 68, 16, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.save();
-    ctx.translate(shadeX, shadeY);
-    ctx.rotate(-0.55);
+    // Dome-bell brass lampshade angled toward the sleeping orange cat!
+    pxPoly([
+      [shadeX - 8, shadeY - 7],
+      [shadeX - 1, shadeY - 10],
+      [shadeX + 12, shadeY - 1],
+      [shadeX - 3, shadeY + 10],
+      [shadeX - 11, shadeY + 1]
+    ], '#9e6d47', bOut);
+    pxLine(shadeX - 4, shadeY - 7, shadeX + 8, shadeY - 1, '#c99668', 2);
     if (lampOn) {
-      ctx.fillStyle = '#fff5cf';
-      ctx.beginPath();
-      ctx.ellipse(0, 34, 34, 13, 0, 0, Math.PI * 2);
-      ctx.fill();
+      pxOval(shadeX + 4, shadeY + 4, 7, 4, '#fae39c', '#7a5234');
+      pxOval(shadeX + 4, shadeY + 3, 4, 2, '#fffbe6');
+    } else {
+      pxOval(shadeX + 4, shadeY + 4, 7, 4, '#594236', '#38241c');
     }
-    ctx.fillStyle = '#b97856';
-    ctx.beginPath();
-    ctx.moveTo(-17, -12);
-    ctx.lineTo(17, -12);
-    ctx.lineTo(40, 32);
-    ctx.lineTo(-40, 32);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+
+    // Cream Ceramic Coffee Mug with Left C-Handle on Round Wooden Coaster (1:1 from reference!)
+    const { x: mx, y: my, w: mw, h: mh } = L.mug;
+    const mugHover = !bookOpen && hoveredHit && hoveredHit.id === 'coffee';
+    const mOut = mugHover ? '#ffe49c' : '#3d251d';
+
+    // Shadow & wooden coaster
+    pxOval(mx + 11, my + mh + 2, 13, 4, 'rgba(36, 18, 12, 0.45)');
+    pxOval(mx + 10, my + mh + 1, 12, 4, '#754932', mOut);
+    pxOval(mx + 10, my + mh, 10, 3, '#915e42');
+
+    // Left ceramic C-handle
+    pxOval(mx, my + 10, 4, 5, '#cbbba2', mOut);
+    pxOval(mx + 1, my + 10, 2, 3, '#8c5b3c'); // desk color showing through handle hole
+
+    // Mug body (draw rounded bottom FIRST, then smooth cream body over it so no line cuts across the mug!)
+    pxOval(mx + 10, my + mh - 3, 8, 3, '#cbbba2', mOut);
+    px(mx + 2, my + 3, mw - 3, mh - 5, '#dfd3be');
+    px(mx + 2, my + 3, 1, mh - 5, mOut);
+    px(mx + mw - 1, my + 3, 1, mh - 5, mOut);
+    // Soft shading on right side & warm highlight on left side of mug
+    px(mx + mw - 4, my + 4, 3, mh - 6, '#c7b59b');
+    px(mx + 4, my + 5, 2, mh - 7, '#f2e8d5');
+
+    // Mug top rim & coffee liquid inside
+    pxOval(mx + 10, my + 3, 8, 3, '#f0e5d1', mOut);
+    if (coffeeState.filled) {
+      const liq = coffeeState.milkLayer ? '#c99b6e' : coffeeState.liquidColor;
+      pxOval(mx + 10, my + 3, 6, 2, liq);
+      if (coffeeState.milkLayer) dot(mx + 10, my + 3, '#f5ead6'); // tiny latte art dot!
+      if (coffeeState.syrupLayer) px(mx + 8, my + 3, 4, 1, '#cc6e28');
+    }
+
+    // Soft Pixel Steam Wisps rising into the warm lamp light!
+    if (coffeeState.filled && tNight < 0.9) {
+      const steamA = lerp(0.45, 0.16, tNight);
+      for (let s = 0; s < 2; s++) {
+        for (let py = 0; py < 16; py += 2) {
+          const sx = mx + 8 + s * 4 + Math.round(Math.sin(time * 2.1 + py * 0.35 + s * 2) * 1.6);
+          const sy = my - 2 - py;
+          const fade = steamA * (1 - py / 16);
+          px(sx, sy, 2, 2, `rgba(245, 236, 222, ${fade})`);
+        }
+      }
+    }
   }
 
-  function drawPetCat(L, dt, time) {
+  /* ==========================================================================
+     5. 1:1 SLEEPING ORANGE TABBY CAT ON PLAID CUSHION ("猫变成橘猫可以几乎一比一")
+     ========================================================================== */
+  function drawOrangeTabbyOnPlaidPillow(L, dt, time) {
     if (catState.petTimer > 0) catState.petTimer = Math.max(0, catState.petTimer - dt);
     const happy = catState.petTimer > 0;
-    const isHovered = !bookOpen && hoveredHit && hoveredHit.id === 'cat';
+    const catHover = !bookOpen && hoveredHit && hoveredHit.id === 'cat';
     const { cx, cy } = L.cat;
-    const breath = Math.sin(time * (happy ? 4.2 : 1.7)) * 2.2;
+    // Gentle 1-pixel sleeping breathing rhythm
+    const breath = Math.sin(time * (happy ? 4.2 : 1.5)) > 0.25 ? -1 : 0;
 
-    ctx.fillStyle = '#704e46';
-    ctx.strokeStyle = isHovered ? '#ffe59e' : '#241815';
-    ctx.lineWidth = isHovered ? 3 : 2.2;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 20, 84, 21, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    // --- A. PLUFFY PLAID CUSHION (格子软垫: soft warm taupe outline, oatmeal cream + sage + terracotta) ---
+    const pw2 = 50, ph2 = 15;
+    const py = cy + 9;
+    pxOval(cx + 1, py + 4, pw2 + 2, ph2 - 1, 'rgba(38, 20, 13, 0.40)');
+    pxOval(cx, py, pw2, ph2, '#d8c3a5', catHover ? '#ffe49c' : '#5e4031');
+    pctx.save();
+    pctx.beginPath();
+    pctx.ellipse(cx, py, pw2 - 1, ph2 - 1, 0, 0, Math.PI * 2);
+    pctx.clip();
 
-    const tailWag = Math.sin(time * (happy ? 6.5 : 1.6)) * (happy ? 13 : 5.5);
-    ctx.strokeStyle = '#3b3336';
-    ctx.lineWidth = 12;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx + 48, cy + 10);
-    ctx.quadraticCurveTo(cx + 88, cy + 6 + tailWag, cx + 80, cy - 18 + tailWag * 0.6);
-    ctx.stroke();
-    ctx.strokeStyle = '#f5ede0';
-    ctx.lineWidth = 8.5;
-    ctx.beginPath();
-    ctx.moveTo(cx + 82, cy - 10 + tailWag * 0.7);
-    ctx.lineTo(cx + 80, cy - 18 + tailWag * 0.6);
-    ctx.stroke();
+    px(cx - pw2, py + 4, pw2 * 2, ph2, '#c4ad8e');
+    px(cx - pw2, py + 9, pw2 * 2, ph2, '#ad9578');
 
-    ctx.fillStyle = '#3b3336';
-    ctx.strokeStyle = '#1c1414';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(cx + 6, cy - 4 - breath * 0.5, 58, 35 + breath * 0.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    for (let sx = -42; sx <= 42; sx += 14) {
+      pxPoly([
+        [cx + sx, py - ph2],
+        [cx + sx + 5, py - ph2],
+        [cx + sx + 1, py + ph2],
+        [cx + sx - 4, py + ph2]
+      ], 'rgba(118, 130, 112, 0.44)');
+      pxLine(cx + sx - 2, py - ph2, cx + sx - 6, py + ph2, 'rgba(178, 106, 88, 0.46)', 1);
+    }
+    px(cx - pw2, py - 5, pw2 * 2, 3, 'rgba(118, 130, 112, 0.34)');
+    px(cx - pw2, py + 3, pw2 * 2, 3, 'rgba(118, 130, 112, 0.38)');
+    px(cx - pw2, py + 1, pw2 * 2, 1, 'rgba(178, 106, 88, 0.44)');
+    pctx.restore();
 
-    ctx.fillStyle = '#f5ede0';
-    ctx.beginPath();
-    ctx.ellipse(cx - 16, cy + 12, 26, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(cx - 38, cy + 15, 10.5, 6.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    // Soft pillow dent shadow right beneath the cat
+    pxOval(cx + 1, py, 37, 7, 'rgba(84, 52, 36, 0.34)');
 
-    const hx = cx - 36, hy = cy - 10 - breath * 0.3;
-    const earTwitch = happy ? Math.sin(time * 14) * 2 : 0;
-    ctx.fillStyle = '#3b3336';
-    ctx.beginPath();
-    ctx.moveTo(hx - 23, hy - 10);
-    ctx.lineTo(hx - 27, hy - 33 + earTwitch);
-    ctx.lineTo(hx - 6, hy - 21);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // --- B. SLEEPING ORANGE TABBY CAT (Soft painterly 1:1 ginger tabby!) ---
+    const cOut = catHover ? '#ffe49c' : '#693920';
+    const cSoftSeam = '#9e5324';
+    const cLight = '#f2ac5c';
+    const cBase = '#e39042';
+    const cMid = '#cc762e';
+    const cStripe = '#b55d22';
+    const cCream = '#fae8cc';
+    const cCreamShd = '#e3c8a1';
 
-    ctx.beginPath();
-    ctx.moveTo(hx + 6, hy - 21);
-    ctx.lineTo(hx + 23, hy - 33 - earTwitch);
-    ctx.lineTo(hx + 23, hy - 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // 1) Main curled back & rounded ginger torso
+    pxOval(cx + 8, cy - 5 + breath, 26, 15, cBase, cOut);
+    pxOval(cx + 4, cy - 12 + breath, 18, 6, cLight); // soft lamp-lit golden fur highlight
+    pxOval(cx + 10, cy + 3, 23, 6, cMid);
 
-    ctx.fillStyle = '#dca09c';
-    ctx.beginPath();
-    ctx.moveTo(hx - 21, hy - 14);
-    ctx.lineTo(hx - 23, hy - 26 + earTwitch);
-    ctx.lineTo(hx - 10, hy - 19);
-    ctx.fill();
+    // Rounded hind haunch / thigh with soft warm seam instead of harsh dark cut
+    pxOval(cx + 18, cy - 2 + breath, 14, 10, cBase);
+    pxLine(cx + 6, cy - 6 + breath, cx + 9, cy + 2, cSoftSeam, 1);
+    pxLine(cx + 7, cy - 6 + breath, cx + 10, cy + 2, cMid, 1);
 
-    ctx.fillStyle = '#3b3336';
-    ctx.beginPath();
-    ctx.ellipse(hx, hy, 26.5, 22, -0.08, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#f5ede0';
-    ctx.beginPath();
-    ctx.ellipse(hx - 2, hy + 8, 16, 10.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = '#221818';
-    ctx.lineWidth = 2.2;
-    if (happy) {
-      ctx.beginPath();
-      ctx.arc(hx - 9.5, hy + 2, 4.8, Math.PI * 1.15, Math.PI * 1.85);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(hx + 7.5, hy + 2, 4.8, Math.PI * 1.15, Math.PI * 1.85);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(235, 130, 130, 0.55)';
-      ctx.beginPath();
-      ctx.arc(hx - 15, hy + 7, 3.8, 0, Math.PI * 2);
-      ctx.arc(hx + 13, hy + 7, 3.8, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.arc(hx - 9.5, hy - 1, 4.8, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(hx + 7.5, hy - 1, 4.8, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-      const zFloat = (time * 0.6) % 1;
-      ctx.fillStyle = `rgba(240, 232, 216, ${0.7 * (1 - zFloat)})`;
-      ctx.font = '600 13px "IBM Plex Mono", monospace';
-      ctx.fillText('z', hx + 26 + zFloat * 10, hy - 23 - zFloat * 17);
+    // Soft blended ginger tabby stripes across back & thigh
+    const backStripes = [
+      [cx + 1, cy - 17, cx - 1, cy - 9],
+      [cx + 7, cy - 18, cx + 5, cy - 8],
+      [cx + 13, cy - 18, cx + 12, cy - 7],
+      [cx + 19, cy - 16, cx + 20, cy - 6],
+      [cx + 25, cy - 13, cx + 27, cy - 4],
+      [cx + 16, cy - 2, cx + 26, cy - 1],
+      [cx + 17, cy + 2, cx + 27, cy + 2]
+    ];
+    for (const [x0, y0, x1, y1] of backStripes) {
+      pxLine(x0, y0 + breath, x1, y1 + breath, cStripe, 2);
+      pxLine(x0 + 1, y0 + breath, x1 + 1, y1 + breath, cMid, 1);
     }
 
-    ctx.fillStyle = '#d98884';
-    ctx.beginPath();
-    ctx.arc(hx - 1, hy + 6, 2.4, 0, Math.PI * 2);
-    ctx.fill();
+    // 2) Tucked Front Paws resting softly under chin & cheek
+    pxOval(cx - 22, cy + 4, 6, 3, cCream, cSoftSeam);
+    px(cx - 24, cy + 4, 3, 2, cCreamShd);
+    // Right front paw tucked forward under chin
+    pxOval(cx - 8, cy + 5, 10, 4, cBase, cSoftSeam);
+    pxOval(cx - 14, cy + 6, 6, 3, cCream, cOut);
+    dot(cx - 17, cy + 6, cCreamShd);
+    dot(cx - 15, cy + 7, cCreamShd);
 
+    // 3) Plush Fluffy Striped Tail curled around right front -> cream-white tip!
+    const tailWag = happy ? Math.round(Math.sin(time * 7)) : 0;
+    pxOval(cx + 22, cy + 6, 14, 5, cMid, cOut);
+    pxOval(cx + 14, cy + 8, 13, 5, cBase);
+    px(cx + 4, cy + 12, 22, 1, cOut); // clean lower outer tail silhouette
+    px(cx + 9, cy + 5, 19, 3, cLight);
+    for (const tx of [cx + 28, cx + 23, cx + 18, cx + 13]) {
+      pxLine(tx, cy + 5, tx - 1, cy + 11, cStripe, 2);
+    }
+    // Fluffy cream-white tail tip (softly blended into tail without dark ring cut!)
+    pxOval(cx + 5, cy + 8 + tailWag, 6, 4, cCream);
+    px(cx + 1, cy + 11 + tailWag, 8, 1, cOut);
+    px(cx - 1, cy + 8 + tailWag, 1, 3, cSoftSeam);
+    px(cx + 2, cy + 9 + tailWag, 5, 2, cCreamShd);
+
+    // 4) Plump Round Orange Tabby Head resting on paws!
+    const hx = cx - 15, hy = cy - 4 + Math.round(breath * 0.5);
+    const twitch = happy ? Math.round(Math.sin(time * 13)) : 0;
+
+    // Ears with warm apricot-pink inner fluff
+    pxPoly([[hx - 14, hy - 5], [hx - 18, hy - 14 + twitch], [hx - 6, hy - 11]], cBase, cOut);
+    pxPoly([[hx - 13, hy - 6], [hx - 16, hy - 12 + twitch], [hx - 8, hy - 10]], '#e6a593');
+    pxPoly([[hx + 3, hy - 12], [hx + 11, hy - 18 - twitch], [hx + 14, hy - 6]], cBase, cOut);
+    pxPoly([[hx + 5, hy - 11], [hx + 10, hy - 15 - twitch], [hx + 12, hy - 7]], '#e6a593');
+
+    // Round fluffy head & plump cheeks
+    pxOval(hx, hy, 15, 11, cBase, cOut);
+    pxOval(hx - 2, hy - 5, 11, 5, cLight);
+    pxOval(hx - 11, hy + 2, 5, 4, cLight);
+    pxOval(hx + 10, hy + 1, 5, 4, cBase);
+    // Erase harsh bottom head line where chin melts softly into paws
+    px(hx - 8, hy + 9, 14, 2, cCreamShd);
+
+    // Soft Tabby 'M' forehead markings & cheek stripes
+    pxLine(hx - 5, hy - 9, hx - 4, hy - 4, cStripe, 1);
+    pxLine(hx - 2, hy - 10, hx - 1, hy - 5, cStripe, 1);
+    pxLine(hx + 2, hy - 10, hx + 1, hy - 5, cStripe, 1);
+    pxLine(hx + 5, hy - 9, hx + 4, hy - 4, cStripe, 1);
+    pxLine(hx - 13, hy + 1, hx - 9, hy + 2, cStripe, 1);
+    pxLine(hx + 8, hy, hx + 13, hy + 1, cStripe, 1);
+    pxLine(hx + 7, hy + 3, hx + 13, hy + 4, cStripe, 1);
+
+    // Soft Cream Muzzle, Puffy Whisker Pads & Sweet Kitty Smile (no harsh flat bar!)
+    pxOval(hx - 2, hy + 5, 8, 4, cCream);
+    pxOval(hx - 5, hy + 4, 4, 3, '#fff4e0');
+    pxOval(hx + 2, hy + 4, 4, 3, '#fff4e0');
+
+    // Cute pink triangle nose + gentle 'w' kitty mouth
+    px(hx - 3, hy + 3, 3, 1, '#d97b6c');
+    dot(hx - 2, hy + 4, '#c96859');
+    dot(hx - 4, hy + 5, '#965236');
+    dot(hx - 3, hy + 6, '#965236');
+    dot(hx - 1, hy + 6, '#965236');
+    dot(hx, hy + 5, '#965236');
+
+    // Cozy angled sleeping eyes (matching reference cat's sweet tilted slumber!)
+    if (happy) {
+      px(hx - 9, hy, 4, 1, '#572b18');
+      dot(hx - 10, hy + 1, '#572b18');
+      dot(hx - 5, hy + 1, '#572b18');
+      px(hx + 2, hy, 4, 1, '#572b18');
+      dot(hx + 1, hy + 1, '#572b18');
+      dot(hx + 6, hy + 1, '#572b18');
+      px(hx - 11, hy + 3, 3, 2, 'rgba(235, 126, 118, 0.62)');
+      px(hx + 6, hy + 3, 3, 2, 'rgba(235, 126, 118, 0.62)');
+    } else {
+      // Soft diagonal sleeping slits with warm cream upper lid
+      px(hx - 9, hy, 4, 1, cCream);
+      pxLine(hx - 10, hy, hx - 6, hy + 1, '#5c2f1b', 1);
+      px(hx + 2, hy, 4, 1, cCream);
+      pxLine(hx + 6, hy - 1, hx + 2, hy + 1, '#5c2f1b', 1);
+    }
+
+    // Delicate 1px cream pixel whiskers
+    pxLine(hx - 9, hy + 4, hx - 18, hy + 3, 'rgba(255, 246, 230, 0.72)', 1);
+    pxLine(hx - 9, hy + 6, hx - 17, hy + 7, 'rgba(255, 246, 230, 0.66)', 1);
+    pxLine(hx + 5, hy + 4, hx + 15, hy + 3, 'rgba(255, 246, 230, 0.72)', 1);
+    pxLine(hx + 5, hy + 6, hx + 14, hy + 7, 'rgba(255, 246, 230, 0.66)', 1);
+
+    // Floating pixel hearts when petted!
     for (let i = catState.hearts.length - 1; i >= 0; i--) {
       const h = catState.hearts[i];
       h.life -= dt * 0.75;
-      h.y -= dt * 26;
+      h.y -= dt * 11;
       if (h.life <= 0) { catState.hearts.splice(i, 1); continue; }
-      ctx.fillStyle = `rgba(244, 118, 122, ${h.life})`;
-      ctx.font = '700 18px sans-serif';
-      ctx.fillText('♥', h.x, h.y);
+      const ix = Math.round(h.x), iy = Math.round(h.y);
+      const hc = `rgba(242, 112, 112, ${h.life})`;
+      px(ix - 2, iy, 2, 2, hc);
+      px(ix + 1, iy, 2, 2, hc);
+      px(ix - 2, iy + 1, 5, 2, hc);
+      px(ix - 1, iy + 3, 3, 1, hc);
+      dot(ix, iy + 4, hc);
     }
   }
 
-  function drawDeskCoffee(L, time, tNight) {
-    const { x: gx, y: gy, w: gw, h: gh } = L.coffee;
-    const isHovered = !bookOpen && hoveredHit && hoveredHit.id === 'coffee';
-
-    ctx.fillStyle = '#6e4736';
-    ctx.strokeStyle = '#241815';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(gx + gw * 0.5, gy + gh + 2, 32, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.save();
-    roundRect(gx + 3, gy + 4, gw - 6, gh - 6, 6);
-    ctx.clip();
-    if (coffeeState.filled) {
-      ctx.fillStyle = coffeeState.liquidColor;
-      ctx.fillRect(gx, gy + 16, gw, gh - 16);
-      if (coffeeState.milkLayer) {
-        ctx.fillStyle = '#ecdcc2';
-        ctx.fillRect(gx, gy + 14, gw, 16);
-      } else {
-        ctx.fillStyle = '#b97b45';
-        ctx.fillRect(gx, gy + 15, gw, 6);
-      }
-      if (coffeeState.syrupLayer) {
-        ctx.fillStyle = '#c86d28';
-        ctx.fillRect(gx + 6, gy + 15, gw - 12, 3);
-      }
-    } else {
-      ctx.fillStyle = 'rgba(236, 240, 232, 0.24)';
-      ctx.fillRect(gx, gy + 20, gw, gh - 20);
-    }
-    ctx.restore();
-
-    ctx.strokeStyle = isHovered ? '#ffe59e' : '#261a16';
-    ctx.lineWidth = isHovered ? 3 : 2.2;
-    roundRect(gx, gy, gw, gh, 7);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.fillRect(gx + 7, gy + 8, 5, gh - 16);
-
-    if (coffeeState.filled && tNight < 0.85) {
-      const steamAlpha = Math.max(0.18, 0.65 * (1 - tNight));
-      ctx.strokeStyle = `rgba(255, 250, 240, ${steamAlpha})`;
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      for (let s = 0; s < 2; s++) {
-        const sx = gx + 17 + s * 15;
-        const wave = Math.sin(time * 2.2 + s * 2) * 5;
-        ctx.beginPath();
-        ctx.moveTo(sx, gy - 4);
-        ctx.quadraticCurveTo(sx + wave, gy - 18, sx - wave * 0.7, gy - 32);
-        ctx.stroke();
-      }
-    }
-  }
-
-  function drawDigitalDeskClock(L, tNight, time) {
+  /* ==========================================================================
+     6. ARCH-TOP WOODEN ANALOG DESK CLOCK (20:00 -> 04:00 + Rewind) & OPEN NOTEBOOK
+     ========================================================================== */
+  function drawArchClockAndNotebook(L, tNight) {
+    // --- A. Arch-Top Wooden Analog Tabletop Clock (1:1 right of cat!) ---
     const { x: cx, y: cy, w: cw, h: ch } = L.clock;
-    ctx.fillStyle = 'rgba(30, 18, 12, 0.38)';
-    roundRect(cx + 4, cy + 6, cw, ch, 8);
-    ctx.fill();
+    const clockHover = !bookOpen && hoveredHit && hoveredHit.id === 'clock';
+    const cOut = clockHover ? '#ffe49c' : '#38221b';
 
-    ctx.fillStyle = '#e7dec4';
-    ctx.strokeStyle = '#241815';
-    ctx.lineWidth = 2.4;
-    roundRect(cx, cy, cw, ch, 8);
-    ctx.fill();
-    ctx.stroke();
+    // Shadow
+    pxOval(cx + 11, cy + ch + 1, 12, 3, 'rgba(36, 18, 12, 0.42)');
+    // Arch-top wooden body
+    pxOval(cx + 11, cy + 10, 10, 10, '#784d37', cOut);
+    px(cx + 1, cy + 10, cw - 2, ch - 11, '#784d37');
+    px(cx + 1, cy + 10, 1, ch - 11, cOut);
+    px(cx + cw - 2, cy + 10, 1, ch - 11, cOut);
+    px(cx, cy + ch - 2, cw, 2, '#4f3123');
+    px(cx, cy + ch - 1, cw, 1, cOut);
+    // Warm bevel highlight on arch
+    px(cx + 3, cy + 4, 2, ch - 7, '#946349');
 
-    ctx.fillStyle = '#252321';
-    roundRect(cx + 10, cy + 10, cw - 20, ch - 20, 5);
-    ctx.fill();
+    // Cream circular clock dial face
+    const fx = cx + 11, fy = cy + 12;
+    pxOval(fx, fy, 7, 7, '#ebe0c9', '#4a2f24');
+    // 12, 3, 6, 9 tick pixels
+    dot(fx, fy - 5, '#6e523f');
+    dot(fx + 5, fy, '#6e523f');
+    dot(fx, fy + 5, '#6e523f');
+    dot(fx - 5, fy, '#6e523f');
 
-    const clockText = formatNightClock(tNight);
-    const [hh, mm] = clockText.split(':');
-    const showColon = isRewinding || Math.sin(time * 3.2) > -0.35;
+    // Dynamic Hour & Minute Hands driven by tNight (20:00 = 8:00 -> 04:00 = 4:00; spins back on rewind!)
+    const totalHours = 20 + tNight * 8;
+    const hourAngle = ((totalHours % 12) / 12) * Math.PI * 2 - Math.PI * 0.5;
+    const minAngle = ((totalHours % 1) * Math.PI * 2) - Math.PI * 0.5;
 
-    ctx.fillStyle = isRewinding ? '#ffb482' : '#f2ead4';
-    ctx.font = '600 24px "IBM Plex Mono", ui-monospace, monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(hh, cx + cw * 0.32, cy + ch * 0.52);
-    if (showColon) ctx.fillText(':', cx + cw * 0.50, cy + ch * 0.50);
-    ctx.fillText(mm, cx + cw * 0.68, cy + ch * 0.52);
-    ctx.textBaseline = 'alphabetic';
-  }
+    pxLine(fx, fy, fx + Math.cos(hourAngle) * 3.6, fy + Math.sin(hourAngle) * 3.6, '#362119', 1);
+    pxLine(fx, fy, fx + Math.cos(minAngle) * 5.2, fy + Math.sin(minAngle) * 5.2, isRewinding ? '#c94f38' : '#4f3226', 1);
+    dot(fx, fy, '#2b1913');
 
-  function drawVinylTurntable(L, time) {
-    const { x: px, y: py, w: pwBox, h: phBox } = L.player;
-    const playing = window.studyAudio && window.studyAudio.isPlaying();
-    const isHovered = !bookOpen && hoveredHit && hoveredHit.id === 'player';
+    // --- B. Open Study Notebook, Loose Sheets, Pencils, Pen & Eraser on Right Foreground Desk ---
+    const { x: nx, y: ny } = L.notebook;
+    const noteHover = !bookOpen && hoveredHit && hoveredHit.id === 'notebook';
 
-    ctx.fillStyle = '#6f4230';
-    ctx.strokeStyle = isHovered ? '#ffe59e' : '#241815';
-    ctx.lineWidth = isHovered ? 3 : 2.3;
-    roundRect(px, py + 12, pwBox, phBox - 12, 8);
-    ctx.fill();
-    ctx.stroke();
+    // White loose paper sheets peeking underneath
+    pxPoly([[nx - 4, ny + 12], [nx + 24, ny + 4], [nx + 49, ny + 15], [nx + 18, ny + 22]], '#d9ceba');
+    // Burgundy hardcover binding
+    const covCol = noteHover ? '#ffe299' : '#733129';
+    pxPoly([[nx, ny + 8], [nx + 24, ny + 1], [nx + 52, ny + 12], [nx + 22, ny + 22]], covCol, '#381b17');
+    // Left open cream page
+    pxPoly([[nx + 2, ny + 7], [nx + 23, ny + 1], [nx + 36, ny + 11], [nx + 18, ny + 19]], '#ebe0c8');
+    // Right open cream page
+    pxPoly([[nx + 24, ny + 1], [nx + 42, ny - 2], [nx + 53, ny + 9], [nx + 37, ny + 11]], '#dfd3ba');
+    // Center spine crease
+    pxLine(nx + 23, ny + 1, nx + 36, ny + 11, '#9e8b70', 1);
+    // Tiny pixel handwriting lines on both pages
+    for (let r = 0; r < 5; r++) {
+      pxLine(nx + 8 + r * 2, ny + 7 + r * 2, nx + 20 + r * 2, ny + 3 + r * 2, '#b3a388', 1);
+      pxLine(nx + 27 + r * 2, ny + 2 + r * 1.5, nx + 39 + r * 2, ny + 0 + r * 1.5, '#a8987e', 1);
+    }
 
-    ctx.fillStyle = '#3b3332';
-    roundRect(px + 8, py + 4, pwBox - 16, 26, 5);
-    ctx.fill();
-    ctx.stroke();
-
-    const vx = px + pwBox * 0.45, vy = py + 15;
-    ctx.save();
-    ctx.translate(vx, vy);
-    ctx.fillStyle = '#181618';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 48, 12.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 33, 8.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const ang = playing && !reduced.matches ? time * 2.2 : 0.4;
-    ctx.fillStyle = '#d96846';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 15, 4.3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffe5b4';
-    ctx.beginPath();
-    ctx.arc(Math.cos(ang) * 6.5, Math.sin(ang) * 2, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.strokeStyle = '#d8b47c';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(px + pwBox - 20, py + 8);
-    ctx.lineTo(playing ? vx + 24 : px + pwBox - 24, playing ? vy + 3 : py + 22);
-    ctx.stroke();
-
-    ctx.fillStyle = playing ? '#7be096' : '#8a5a52';
-    ctx.beginPath();
-    ctx.arc(px + 20, py + 44, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (playing) {
-      const nShift = (time * 0.7) % 1;
-      ctx.fillStyle = `rgba(255, 226, 158, ${1 - nShift})`;
-      ctx.font = '600 16px sans-serif';
-      ctx.fillText('♪', vx + Math.sin(time * 3) * 14, py - 8 - nShift * 26);
+    // Little white pixel eraser, yellow pencil, blue pencil & dark pen beside notebook (1:1 from reference!)
+    if (nx + 68 < pw - 4) {
+      px(nx + 46, ny - 9, 6, 4, '#dfd8cc'); // eraser
+      pxLine(nx + 48, ny - 2, nx + 66, ny + 3, '#d99e48', 2); // yellow pencil
+      dot(nx + 67, ny + 3, '#e87c7c');
+      pxLine(nx + 45, ny + 2, nx + 60, ny + 7, '#4e6c8a', 2);  // blue pencil
+      pxLine(nx + 54, ny + 17, nx + 66, ny + 9, '#2e343d', 2); // dark fountain pen
     }
   }
 
+  // Far-left Potted Ficus Plant beside the Aquarium (matching reference bottom-left!)
+  function drawLeftPottedPlant(L) {
+    const px0 = Math.max(2, Math.floor(L.tank.x * 0.35));
+    const py0 = L.deskY + 26;
+    // Terracotta pot
+    pxPoly([[px0, py0 - 16], [px0 + 18, py0 - 16], [px0 + 15, py0], [px0 + 3, py0]], '#73412f', '#381e16');
+    px(px0 - 1, py0 - 19, 20, 3, '#874e39');
+    // Stem & lush pixel leaves
+    pxLine(px0 + 9, py0 - 19, px0 + 8, py0 - 44, '#473325', 2);
+    const leaves = [
+      [px0 + 1, py0 - 26, 6, 3, '#436934'],
+      [px0 + 15, py0 - 25, 6, 3, '#558040'],
+      [px0 - 1, py0 - 35, 7, 4, '#5a8744'],
+      [px0 + 14, py0 - 34, 6, 4, '#436934'],
+      [px0 + 5, py0 - 43, 6, 4, '#6b9952'],
+      [px0 + 10, py0 - 49, 5, 4, '#588242']
+    ];
+    for (const [lx, ly, rx, ry, col] of leaves) {
+      pxOval(lx, ly, rx, ry, col, '#2b4222');
+    }
+  }
+
+  /* ==========================================================================
+     MAIN PIXEL-ART RENDER LOOP
+     ========================================================================== */
   function renderFrame(ts) {
     animFrame = 0;
     const dt = prevTs ? Math.min(0.08, (ts - prevTs) / 1000) : 0.016;
@@ -1146,150 +1576,145 @@
     if (Math.abs(targetTime - displayTime) < 0.0008) displayTime = targetTime;
     const tNight = clamp01(displayTime);
 
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
     const L = getLayout();
 
-    ctx.clearRect(0, 0, vw, vh);
-    ctx.fillStyle = '#221716';
-    ctx.fillRect(0, 0, vw, vh);
-
-    ctx.save();
-    ctx.translate(offsetX, offsetY);
-    ctx.scale(viewScale, viewScale);
-
-    // 1. Back Wall (extended vertically -280..1120 so portrait/tall viewports never show empty black bars!)
-    ctx.fillStyle = '#2d2224';
-    ctx.fillRect(-120, -280, stageW + 240, 1400);
-    ctx.fillStyle = '#36292b';
-    ctx.fillRect(L.caseW, 536, stageW - 2 * L.caseW, 95);
-    ctx.strokeStyle = '#1d1414';
-    ctx.lineWidth = 2;
-    const credStart = L.caseW + 28;
-    const credEnd = stageW - L.caseW - 140;
-    for (let dx = credStart; dx < credEnd; dx += 155) {
-      ctx.strokeRect(dx, 550, 132, 70);
-      ctx.fillStyle = '#241a1b';
-      ctx.fillRect(dx + 50, 566, 30, 8);
+    // 1. Warm Wood-Paneled Back Wall
+    px(0, 0, pw, fullPh, '#473026');
+    for (let vx = L.caseW; vx < pw - L.caseW; vx += 10) {
+      px(vx, 0, 1, L.deskY, '#3b261e');
     }
 
-    // 2. Big Central Window & Time-Driven Night View
-    drawCentralWindow(L, tNight, time);
+    // 2. Central 4-Pane Frosted Winter Window + Falling Snow
+    drawSnowyWindow(L, tNight, time);
 
-    // 3. Left & Right Tall Bookcases + All Clickable Books & Brass Plaques
+    // 3. Flanking Fairy-Lit Bookcases + All Clickable Books & Shelf Radio
     drawBookcases(L, time);
 
-    // 4. Warm Caramel-Walnut Foreground Study Desk & Under-Desk Drawers (extending to y=1120 for tall panes!)
-    const deskGrad = ctx.createLinearGradient(0, 616, 0, 760);
-    deskGrad.addColorStop(0, lampOn ? '#d98e54' : '#86583b');
-    deskGrad.addColorStop(0.68, lampOn ? '#c47943' : '#6d452e');
-    deskGrad.addColorStop(0.72, '#6f362b');
-    deskGrad.addColorStop(1, '#3a1f1b');
-    ctx.fillStyle = deskGrad;
-    ctx.fillRect(-120, 616, stageW + 240, 144);
-
-    // Under-desk walnut drawer fascia for tall/portrait viewports (y = 760 .. 1120)
-    ctx.fillStyle = '#2a1816';
-    ctx.fillRect(-120, 760, stageW + 240, 360);
-    ctx.strokeStyle = '#190e0d';
-    ctx.lineWidth = 2.4;
-    const drawerCols = 3;
-    const drawerSpan = (stageW - 80) / drawerCols;
-    for (let di = 0; di < drawerCols; di++) {
-      const dx = 40 + di * drawerSpan;
-      ctx.fillStyle = '#36201d';
-      roundRect(dx + 8, 782, drawerSpan - 16, 86, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#b68954';
-      roundRect(dx + drawerSpan * 0.5 - 22, 820, 44, 8, 3);
-      ctx.fill();
+    // 4. Warm Honey-Walnut Pixel Study Desk & Under-Desk Cabinet (extends to fullPh for tall panes!)
+    const { deskY } = L;
+    // Desk top perspective surface with subtle horizontal pixel wood grain
+    for (let y = deskY; y < deskY + 56; y++) {
+      const k = (y - deskY) / 56;
+      const dCol = lampOn
+        ? lerpRGB([158, 106, 70], [122, 78, 50], k)
+        : lerpRGB([112, 76, 52], [84, 54, 37], k);
+      px(0, y, pw, 1, rgb(dCol));
+    }
+    // Subtle wood grain pixel streaks on desk
+    for (let gy = deskY + 6; gy < deskY + 52; gy += 8) {
+      px(14 + (gy * 13) % 40, gy, 34, 1, 'rgba(78, 46, 30, 0.28)');
+      px(pw - 90 - (gy * 7) % 50, gy + 3, 42, 1, 'rgba(78, 46, 30, 0.25)');
+    }
+    // Desk front bevel lip & lower dark walnut drawers/cabinet
+    px(0, deskY + 56, pw, 6, '#5c3928');
+    px(0, deskY + 56, pw, 1, '#8c5b40');
+    px(0, deskY + 61, pw, 1, '#2e1b14');
+    if (fullPh > deskY + 62) {
+      px(0, deskY + 62, pw, fullPh - (deskY + 62), '#362119');
+      const cols = 3;
+      const span = Math.floor((pw - 24) / cols);
+      for (let i = 0; i < cols; i++) {
+        const dx = 12 + i * span;
+        px(dx + 3, deskY + 68, span - 6, 26, '#452b21');
+        px(dx + 3, deskY + 68, span - 6, 1, '#5e3c2e');
+        px(dx + Math.floor(span * 0.5) - 6, deskY + 80, 12, 3, '#b58450');
+      }
     }
 
-    ctx.strokeStyle = '#221512';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-120, 616);
-    ctx.lineTo(stageW + 120, 616);
-    ctx.moveTo(-120, 720);
-    ctx.lineTo(stageW + 120, 720);
-    ctx.stroke();
+    // 5. Foreground Desk Entities: Left Plant, 3D Aquarium, Lamp + Mug, Orange Cat on Plaid Pillow, Clock & Notebook
+    drawLeftPottedPlant(L);
+    drawBrassLampAndMug(L, time, tNight);
+    drawOrangeTabbyOnPlaidPillow(L, dt, time);
+    drawArchClockAndNotebook(L, tNight);
+    drawRectangularAquarium(L, dt, time);
 
-    // Small terracotta potted plant on far-left desk corner
-    ctx.fillStyle = '#6f3b2c';
-    ctx.strokeStyle = '#221512';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(14, 564);
-    ctx.lineTo(84, 564);
-    ctx.lineTo(75, 636);
-    ctx.lineTo(23, 636);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    const puffs = [[32, 534, 17], [50, 518, 21], [68, 535, 16], [50, 543, 17]];
-    for (const [px, py, pr] of puffs) {
-      ctx.fillStyle = '#b99f62';
-      ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+    // 6. Gentle Night-Progression Ambient Veil (20:00 cozy warm -> 04:00 deep late night)
+    const nightVeil = lerp(0.0, 0.34, tNight) + (lampOn ? 0 : 0.16);
+    if (nightVeil > 0.01) {
+      px(0, 0, pw, fullPh, `rgba(14, 20, 36, ${nightVeil})`);
+      // Keep lamp bulb & fairy bulbs softly glowing through late-night darkness
+      if (lampOn) {
+        drawPixelGlow(L.lamp.shadeX + 14, L.lamp.shadeY + 26, 56, `rgba(255, 210, 128, ${0.20 * tNight})`);
+      }
     }
 
-    // 5. Interactive Desk Objects: Fish Tank, Lamp, Pet Cat, Coffee Cup, Digital Clock, Turntable
-    drawFishTank(L, dt, time);
-    drawDeskLamp(L);
-    drawPetCat(L, dt, time);
-    drawDeskCoffee(L, time, tNight);
-    drawDigitalDeskClock(L, tNight, time);
-    drawVinylTurntable(L, time);
+    // 7. Blit Low-Res Pixel Buffer onto High-DPI Screen Canvas with Nearest-Neighbor Scaling!
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const drawW = Math.round(pw * pixelScale);
+    const drawH = Math.round(fullPh * pixelScale);
+    const ox = Math.round((vw - drawW) * 0.5);
+    const oy = Math.round((vh - drawH) * 0.5);
 
-    // Night-time ambient darkening veil as reading progresses from 20:00 (0) to 04:00 (1)
-    const nightShade = lerp(0.02, 0.38, tNight) + (lampOn ? 0 : 0.16);
-    if (nightShade > 0.01) {
-      ctx.fillStyle = `rgba(10, 14, 28, ${nightShade})`;
-      ctx.fillRect(-120, -280, stageW + 240, 1400);
-      drawDigitalDeskClock(L, tNight, time);
+    ctx.fillStyle = '#2b1a15';
+    ctx.fillRect(0, 0, vw, vh);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(pxCanvas, ox, oy, drawW, drawH);
+
+    // 8. Crisp Screen-Space UI Overlays (Subtle Shelf Badges, Floating Reactions & Hover Tooltip)
+    // Subtle pulsing shelf hint badges before first book is pulled
+    if (!bookOpen) {
+      const badgeAlpha = !hasOpenedAnyBook ? (0.78 + 0.22 * Math.sin(time * 3)) : 0.68;
+      const badges = [
+        { cx: ox + (L.caseW * 0.5) * pixelScale, cy: oy + (yOff + 14) * pixelScale, txt: tStr('📚 SHELF I–IV', '📚 左侧书架 · 抽书') },
+        { cx: ox + (pw - L.caseW * 0.5) * pixelScale, cy: oy + (yOff + 14) * pixelScale, txt: tStr('📚 SHELF V–VIII', '📚 右侧书架 · 抽书') }
+      ];
+      ctx.save();
+      ctx.font = '600 11.5px "IBM Plex Mono", "PingFang SC", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const b of badges) {
+        const bw = ctx.measureText(b.txt).width + 16;
+        const bx = Math.round(b.cx - bw * 0.5);
+        const by = Math.round(b.cy + 34);
+        ctx.fillStyle = 'rgba(38, 23, 18, 0.88)';
+        ctx.fillRect(bx, by, bw, 21);
+        ctx.strokeStyle = `rgba(242, 202, 126, ${badgeAlpha})`;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, bw, 21);
+        ctx.fillStyle = '#f7e4bc';
+        ctx.fillText(b.txt, b.cx, by + 11);
+      }
+      ctx.restore();
     }
 
     // Floating feedback hints
     for (let i = floatHints.length - 1; i >= 0; i--) {
       const fh = floatHints[i];
       fh.life -= dt * 0.85;
-      fh.y -= dt * 22;
+      fh.pxY -= dt * 8;
       if (fh.life <= 0) { floatHints.splice(i, 1); continue; }
       ctx.save();
-      ctx.font = '600 14px "Inter", "PingFang SC", sans-serif';
+      ctx.font = '600 13.5px "IBM Plex Mono", "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = `rgba(255, 244, 214, ${fh.life})`;
-      ctx.shadowColor = 'rgba(0,0,0,0.8)';
-      ctx.shadowBlur = 6;
-      ctx.fillText(fh.text, fh.x, fh.y);
+      ctx.shadowColor = 'rgba(20, 10, 8, 0.9)';
+      ctx.shadowBlur = 4;
+      ctx.fillText(fh.text, ox + fh.pxX * pixelScale, oy + fh.pxY * pixelScale);
       ctx.restore();
     }
 
-    // Hover Tooltip in Panoramic Mode
+    // Hover Tooltip
     if (!bookOpen && hoveredHit) {
       const label = lang === 'en' ? hoveredHit.labelEn : hoveredHit.labelZh;
       ctx.save();
-      ctx.font = '600 13.5px "Inter", "PingFang SC", sans-serif';
-      const tw = ctx.measureText(label).width + 24;
-      const tx = Math.max(12, Math.min(stageW - tw - 12, mouseStage.x - tw * 0.5));
-      const ty = Math.max(24, mouseStage.y - 38);
-      ctx.fillStyle = 'rgba(24, 18, 16, 0.9)';
-      ctx.strokeStyle = 'rgba(242, 210, 142, 0.78)';
-      ctx.lineWidth = 1.4;
-      roundRect(tx, ty, tw, 28, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#f8f0dc';
+      ctx.font = '600 13px "IBM Plex Mono", "PingFang SC", sans-serif';
+      const tw = Math.round(ctx.measureText(label).width + 22);
+      const sx = ox + mousePx.x * pixelScale;
+      const sy = oy + mousePx.y * pixelScale;
+      const tx = Math.max(12, Math.min(vw - tw - 12, Math.round(sx - tw * 0.5)));
+      const ty = Math.max(58, Math.round(sy - 36));
+      ctx.fillStyle = 'rgba(34, 21, 17, 0.92)';
+      ctx.fillRect(tx, ty, tw, 26);
+      ctx.strokeStyle = '#e8be78';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(tx, ty, tw, 26);
+      ctx.fillStyle = '#faeed6';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, tx + tw * 0.5, ty + 14.5);
+      ctx.fillText(label, tx + tw * 0.5, ty + 13.5);
       ctx.restore();
     }
-
-    ctx.restore();
 
     if (!reduced.matches || Math.abs(targetTime - displayTime) > 0.001 || floatHints.length > 0) {
       animFrame = requestAnimationFrame(renderFrame);
@@ -1306,11 +1731,10 @@
       canvas.style.cursor = 'default';
       return;
     }
-    mouseStage = clientToStage(e.clientX, e.clientY);
-    const zones = getHitZones();
-    hoveredHit = zones.find(z =>
-      mouseStage.x >= z.x && mouseStage.x <= z.x + z.w &&
-      mouseStage.y >= z.y && mouseStage.y <= z.y + z.h
+    mousePx = clientToPx(e.clientX, e.clientY);
+    hoveredHit = getHitZones().find(z =>
+      mousePx.x >= z.x && mousePx.x <= z.x + z.w &&
+      mousePx.y >= z.y && mousePx.y <= z.y + z.h
     ) || null;
     canvas.style.cursor = hoveredHit ? 'pointer' : 'default';
     if (reduced.matches) schedule();
@@ -1318,7 +1742,7 @@
 
   canvas.addEventListener('click', e => {
     if (bookOpen) return;
-    const pt = clientToStage(e.clientX, e.clientY);
+    const pt = clientToPx(e.clientX, e.clientY);
     const hit = getHitZones().find(z =>
       pt.x >= z.x && pt.x <= z.x + z.w &&
       pt.y >= z.y && pt.y <= z.y + z.h
@@ -1328,6 +1752,10 @@
     if (hit.type === 'volume') {
       if (window.studyAudio) window.studyAudio.sfxClick(540);
       if (window.openStudyBook) window.openStudyBook(hit.vol);
+    } else if (hit.type === 'notebook') {
+      if (window.studyAudio) window.studyAudio.sfxClick(540);
+      const vol = window.studyRoom.pickRandomVolume();
+      if (window.openStudyBook) window.openStudyBook(vol);
     } else if (hit.type === 'tank') {
       feedFish();
     } else if (hit.type === 'cat') {
@@ -1340,8 +1768,14 @@
       if (window.openCoffeeStation) window.openCoffeeStation();
     } else if (hit.type === 'player') {
       if (window.toggleMusicBar) window.toggleMusicBar();
+    } else if (hit.type === 'clock') {
+      addFloatHint(LClockX(), LClockY(), tStr(`Night ${formatNightClock(displayTime)}`, `深夜 ${formatNightClock(displayTime)}`));
+      schedule();
     }
   });
+
+  function LClockX() { const { clock } = getLayout(); return clock.x + 11; }
+  function LClockY() { const { clock } = getLayout(); return clock.y - 4; }
 
   window.addEventListener('resize', () => { resize(); schedule(); });
   document.addEventListener('visibilitychange', () => {
@@ -1369,15 +1803,14 @@
       schedule();
     },
     setCoffeeDrink({ recipeEn, recipeZh, liquidColor, milkLayer, syrupLayer }) {
-      const { coffee } = getLayout();
+      const { mug } = getLayout();
       coffeeState.filled = true;
       coffeeState.recipeEn = recipeEn;
       coffeeState.recipeZh = recipeZh;
       coffeeState.liquidColor = liquidColor;
       coffeeState.milkLayer = milkLayer;
       coffeeState.syrupLayer = syrupLayer;
-      coffeeState.freshness = 1;
-      addFloatHint(coffee.x + coffee.w * 0.5, coffee.y - 20, tStr(`Fresh ${recipeEn}!`, `${recipeZh}已端上书桌 ☕`));
+      addFloatHint(mug.x + 10, mug.y - 10, tStr(`Fresh ${recipeEn}!`, `${recipeZh}已端上书桌 ☕`));
       schedule();
     },
     pickRandomVolume() {
