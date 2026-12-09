@@ -268,9 +268,9 @@
     const clockX = catX + Math.round(lerp(56, 70, tWide));
     const clockY = deskY - 12;
 
-    // The closed guide sits to the right of the cat cushion, in front of the clock.
-    const noteX = catX + Math.round(lerp(40, 56, tWide));
-    const noteY = deskY + 23;
+    // The closed guide sits further right on the open desk space between the clock and the coffee mug.
+    const noteX = catX + Math.round(lerp(56, 76, tWide));
+    const noteY = deskY + 16;
 
     // Vintage pixel radio/music player on Right Bookcase shelf Row 3 (yOff + 171)
     const radioX = pw - caseW + 12;
@@ -284,7 +284,7 @@
       mug: { x: mugX, y: mugY, w: 20, h: 20 },
       cat: { cx: catX, cy: catY },
       clock: { x: clockX, y: clockY, w: 22, h: 26 },
-      notebook: { x: noteX, y: noteY, w: 62, h: 32 },
+      notebook: { x: noteX, y: noteY, w: 38, h: 39 },
       radio: { x: radioX, y: radioY, w: 28, h: 17 }
     };
   }
@@ -1541,32 +1541,32 @@
     pxLine(fx, fy, fx + Math.cos(minAngle) * 5.2, fy + Math.sin(minAngle) * 5.2, isRewinding ? '#c94f38' : '#4f3226', 1);
     dot(fx, fy, '#2b1913');
 
-    // Closed cloth guide: rectangular hardcover book proportions + crisp 3x5 integer bitmap pixel foil title.
+    // Closed cloth guide: normal vertical/portrait hardcover book lying on the desk.
     const { x: nx, y: ny, w, h } = L.notebook;
     const rim = guideButton.matches(':hover, :focus-visible') ? '#c8bd9d' : bindingInk;
     const cover = cloth[2];
     const face = (points, fill, outline) =>
       pxPoly(points.map(([x, y]) => [nx + x, ny + y]), fill, outline);
 
-    const topShiftX = 14;  // left-to-right slant of top cover
-    const spineW = w - topShiftX;
-    const tiltY = 7;       // perspective drop from back-right to front-left
-    const coverH = h - tiltY - 4;
+    const topShiftX = 10;  // gentle 3/4 perspective slant from top-left to bottom-left
+    const spineW = w - topShiftX; // 28px wide
+    const tiltY = 4;       // gentle perspective rise from front-left to back-right
+    const coverH = h - tiltY - 4; // 31px tall -> portrait book!
 
     // Soft cast shadow on desk
     face([[0, tiltY + 4], [spineW, 4], [w + 1, h - 2], [topShiftX + 1, h + 2]], 'rgba(53, 32, 26, .42)');
     // Back board & creamy page block (fore-edge + bottom edge)
     face([[0, tiltY + 3], [spineW, 3], [w, h - 4], [topShiftX, h]], cover.shade, bindingInk);
     face([[topShiftX, h - 4], [w - 1, h - tiltY - 4], [w - 1, h - tiltY - 1], [topShiftX, h - 1]], pageEdge);
-    // Front cloth cover (title is rendered at crisp screen resolution in Step 8 so it is never blurry!)
+    // Front cloth cover
     face([[0, tiltY], [spineW, 0], [w, h - tiltY - 4], [topShiftX, h - 4]], cover.color, rim);
     pxLine(nx + 1, ny + tiltY, nx + spineW - 1, ny, cover.light);
     pxLine(nx + 3, ny + tiltY + 1, nx + topShiftX + 3, ny + h - 5, cover.shade);
 
     // One sharpened pencil rests beside the book
-    pxLine(nx + w + 3, ny + h - 10, nx + w + 16, ny + h - 4, '#d19a55', 2);
-    pxLine(nx + w + 1, ny + h - 11, nx + w + 3, ny + h - 10, '#ead0a5');
-    dot(nx + w, ny + h - 11, bindingInk);
+    pxLine(nx + w + 3, ny + h - 12, nx + w + 15, ny + h - 5, '#d19a55', 2);
+    pxLine(nx + w + 1, ny + h - 13, nx + w + 3, ny + h - 12, '#ead0a5');
+    dot(nx + w, ny + h - 13, bindingInk);
   }
 
   // Far-left Potted Ficus Plant beside the Aquarium (matching reference bottom-left!)
@@ -1701,15 +1701,15 @@
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(pxCanvas, ox, oy, drawW, drawH);
 
-    // 7b. Crisp High-DPI Foil Title on the Closed Desk Introduction Book (extra-bold, full, no hyphen)
+    // 7b. Crisp High-DPI Foil Title on the Closed Vertical Introduction Book
     {
       const { x: nx, y: ny, w, h } = L.notebook;
-      const topShiftX = 14;
+      const topShiftX = 10;
       const spineW = w - topShiftX;
-      const tiltY = 7;
+      const tiltY = 4;
       const coverH = h - tiltY - 4;
-      const fontPx = Math.max(15, Math.round(8.0 * pixelScale));
-      const lineStep = Math.round(fontPx * 0.96);
+      const fontPx = Math.max(15, Math.round(7.4 * pixelScale));
+      const lineStep = Math.round(fontPx * 0.98);
       ctx.save();
       ctx.transform(
         1,
@@ -1722,23 +1722,22 @@
       ctx.font = `900 ${fontPx}px Georgia, "Times New Roman", serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const cxCover = (spineW * 0.5 + 1.5) * pixelScale;
-      const cyCover = (coverH * 0.5) * pixelScale;
+      const cxCover = (spineW * 0.5 + 1.2) * pixelScale;
+      const cyCover = (coverH * 0.48) * pixelScale;
       const y1 = cyCover - lineStep * 0.5;
       const y2 = cyCover + lineStep * 0.5;
-      // Dark deboss shadow underneath
+      const maxW = (spineW - 2) * pixelScale;
       ctx.fillStyle = 'rgba(24, 18, 16, 0.62)';
-      ctx.fillText('Intro', cxCover + 1.2, y1 + 1.2);
-      ctx.fillText('duction', cxCover + 1.2, y2 + 1.2);
-      // Thickened warm gold-cream foil fill + stroke
+      ctx.fillText('Intro', cxCover + 1, y1 + 1, maxW);
+      ctx.fillText('duction', cxCover + 1, y2 + 1, maxW);
       ctx.fillStyle = '#faecc8';
       ctx.strokeStyle = '#faecc8';
-      ctx.lineWidth = Math.max(0.8, pixelScale * 0.34);
+      ctx.lineWidth = Math.max(0.8, pixelScale * 0.30);
       ctx.lineJoin = 'round';
-      ctx.strokeText('Intro', cxCover, y1);
-      ctx.strokeText('duction', cxCover, y2);
-      ctx.fillText('Intro', cxCover, y1);
-      ctx.fillText('duction', cxCover, y2);
+      ctx.strokeText('Intro', cxCover, y1, maxW);
+      ctx.strokeText('duction', cxCover, y2, maxW);
+      ctx.fillText('Intro', cxCover, y1, maxW);
+      ctx.fillText('duction', cxCover, y2, maxW);
       ctx.restore();
     }
 
