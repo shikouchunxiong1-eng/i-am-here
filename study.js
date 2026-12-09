@@ -268,9 +268,9 @@
     const clockX = catX + Math.round(lerp(56, 70, tWide));
     const clockY = deskY - 12;
 
-    // The closed guide sits in front of the clock, between the cat and the cup.
-    const noteX = catX + Math.round(lerp(18, 28, tWide));
-    const noteY = deskY + 27;
+    // The closed guide sits in front of the clock, between the cat and the right side of the desk.
+    const noteX = catX + Math.round(lerp(24, 34, tWide));
+    const noteY = deskY + 23;
 
     // Vintage pixel radio/music player on Right Bookcase shelf Row 3 (yOff + 171)
     const radioX = pw - caseW + 12;
@@ -284,7 +284,7 @@
       mug: { x: mugX, y: mugY, w: 20, h: 20 },
       cat: { cx: catX, cy: catY },
       clock: { x: clockX, y: clockY, w: 22, h: 26 },
-      notebook: { x: noteX, y: noteY, w: 84, h: 27 },
+      notebook: { x: noteX, y: noteY, w: 50, h: 30 },
       radio: { x: radioX, y: radioY, w: 28, h: 17 }
     };
   }
@@ -1541,34 +1541,45 @@
     pxLine(fx, fy, fx + Math.cos(minAngle) * 5.2, fy + Math.sin(minAngle) * 5.2, isRewinding ? '#c94f38' : '#4f3226', 1);
     dot(fx, fy, '#2b1913');
 
-    // Closed cloth guide: cover, fore-edge, spine hinge and foil title.
+    // Closed cloth guide: normal hardcover book proportions with spine, creamy page-edge & two-line foil title.
     const { x: nx, y: ny, w, h } = L.notebook;
     const rim = guideButton.matches(':hover, :focus-visible') ? '#c8bd9d' : bindingInk;
     const cover = cloth[2];
     const face = (points, fill, outline) =>
       pxPoly(points.map(([x, y]) => [nx + x, ny + y]), fill, outline);
 
-    face([[0, 9], [w - 8, 3], [w + 2, h - 4], [10, h + 2]], 'rgba(53, 32, 26, .42)');
-    face([[0, 7], [w - 9, 1], [w, h - 6], [9, h]], cover.shade, bindingInk);
-    face([[8, h - 5], [w - 1, h - 11], [w - 1, h - 7], [9, h - 1]], pageEdge);
-    face([[0, 6], [w - 9, 0], [w, h - 11], [9, h - 5]], cover.color, rim);
-    pxLine(nx + 1, ny + 6, nx + w - 10, ny, cover.light);
-    pxLine(nx + 4, ny + 7, nx + 12, ny + h - 6, cover.shade);
+    const topShiftX = 14;  // left-to-right slant of top cover
+    const spineW = w - topShiftX;
+    const tiltY = 8;       // perspective drop from back-right to front-left
+    const coverH = h - tiltY - 4;
 
-    // Print in the same plane and low-resolution buffer as the cloth.
+    // Soft cast shadow on desk
+    face([[0, tiltY + 4], [spineW, 4], [w + 1, h - 2], [topShiftX + 1, h + 2]], 'rgba(53, 32, 26, .42)');
+    // Back board & creamy page block (fore-edge + bottom edge)
+    face([[0, tiltY + 3], [spineW, 3], [w, h - 4], [topShiftX, h]], cover.shade, bindingInk);
+    face([[topShiftX, h - 4], [w - 1, h - tiltY - 4], [w - 1, h - tiltY - 1], [topShiftX, h - 1]], pageEdge);
+    // Front cloth cover
+    face([[0, tiltY], [spineW, 0], [w, h - tiltY - 4], [topShiftX, h - 4]], cover.color, rim);
+    pxLine(nx + 1, ny + tiltY, nx + spineW - 1, ny, cover.light);
+    pxLine(nx + 3, ny + tiltY + 1, nx + topShiftX + 3, ny + h - 5, cover.shade);
+
+    // Two-line foil title printed cleanly in the cover's perspective plane
     pctx.save();
-    pctx.transform(1, -6 / (w - 9), 9 / (h - 11), 1, nx, ny + 6);
+    pctx.transform(1, -tiltY / spineW, topShiftX / coverH, 1, nx, ny + tiltY);
     pctx.fillStyle = '#f5e6bf';
-    pctx.font = 'bold 12px Georgia, serif';
+    pctx.font = 'bold 6.5px Georgia, serif';
     pctx.textAlign = 'center';
     pctx.textBaseline = 'middle';
-    pctx.fillText('Introduction', (w - 9) / 2 + 2, (h - 11) / 2, w - 19);
+    const cxCover = spineW * 0.5 + 1;
+    const cyCover = coverH * 0.5;
+    pctx.fillText('INTRO-', cxCover, cyCover - 3.6, spineW - 8);
+    pctx.fillText('DUCTION', cxCover, cyCover + 3.6, spineW - 8);
     pctx.restore();
 
-    // One sharpened pencil rests in the gap behind the book.
-    pxLine(nx + 51, ny - 6, nx + 73, ny - 2, '#d19a55', 2);
-    pxLine(nx + 49, ny - 6, nx + 51, ny - 6, '#ead0a5');
-    dot(nx + 48, ny - 6, bindingInk);
+    // One sharpened pencil rests beside the book
+    pxLine(nx + w + 4, ny + h - 10, nx + w + 18, ny + h - 4, '#d19a55', 2);
+    pxLine(nx + w + 2, ny + h - 11, nx + w + 4, ny + h - 10, '#ead0a5');
+    dot(nx + w + 1, ny + h - 11, bindingInk);
   }
 
   // Far-left Potted Ficus Plant beside the Aquarium (matching reference bottom-left!)
