@@ -1701,15 +1701,15 @@
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(pxCanvas, ox, oy, drawW, drawH);
 
-    // 7b. Crisp High-DPI Foil Title on the Closed Desk Introduction Book (bold, large, never blurry!)
+    // 7b. Crisp High-DPI Foil Title on the Closed Desk Introduction Book (extra-bold, full, no hyphen)
     {
       const { x: nx, y: ny, w, h } = L.notebook;
       const topShiftX = 14;
       const spineW = w - topShiftX;
       const tiltY = 7;
       const coverH = h - tiltY - 4;
-      const fontPx = Math.max(12, Math.round(6.6 * pixelScale));
-      const lineStep = Math.round(fontPx * 1.02);
+      const fontPx = Math.max(15, Math.round(8.0 * pixelScale));
+      const lineStep = Math.round(fontPx * 0.96);
       ctx.save();
       ctx.transform(
         1,
@@ -1724,14 +1724,21 @@
       ctx.textBaseline = 'middle';
       const cxCover = (spineW * 0.5 + 1.5) * pixelScale;
       const cyCover = (coverH * 0.5) * pixelScale;
-      // Subtle dark deboss shadow for weighty foil contrast
-      ctx.fillStyle = 'rgba(26, 20, 18, 0.55)';
-      ctx.fillText('Intro-', cxCover + 1, cyCover - lineStep * 0.52 + 1);
-      ctx.fillText('duction', cxCover + 1, cyCover + lineStep * 0.52 + 1);
-      // Bright warm gold-cream foil lettering
+      const y1 = cyCover - lineStep * 0.5;
+      const y2 = cyCover + lineStep * 0.5;
+      // Dark deboss shadow underneath
+      ctx.fillStyle = 'rgba(24, 18, 16, 0.62)';
+      ctx.fillText('Intro', cxCover + 1.2, y1 + 1.2);
+      ctx.fillText('duction', cxCover + 1.2, y2 + 1.2);
+      // Thickened warm gold-cream foil fill + stroke
       ctx.fillStyle = '#faecc8';
-      ctx.fillText('Intro-', cxCover, cyCover - lineStep * 0.52);
-      ctx.fillText('duction', cxCover, cyCover + lineStep * 0.52);
+      ctx.strokeStyle = '#faecc8';
+      ctx.lineWidth = Math.max(0.8, pixelScale * 0.34);
+      ctx.lineJoin = 'round';
+      ctx.strokeText('Intro', cxCover, y1);
+      ctx.strokeText('duction', cxCover, y2);
+      ctx.fillText('Intro', cxCover, y1);
+      ctx.fillText('duction', cxCover, y2);
       ctx.restore();
     }
 
