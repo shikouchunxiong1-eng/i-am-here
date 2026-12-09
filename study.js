@@ -24,7 +24,7 @@
   let lang = 'en';
   let bookOpen = false;
   let activeBookKey = null;
-  let hasOpenedAnyBook = false;
+  const guideButton = document.getElementById('deskGuideButton');
   let targetTime = 0;    // 0.0 (20:00) -> 1.0 (04:00)
   let displayTime = 0;
   let isRewinding = false;
@@ -66,16 +66,27 @@
 
   const floatHints = [];
 
+  // Shared cloth bindings, fore-edge and printer's mark for every book in the room.
+  const cloth = [
+    { color: '#945849', light: '#ae7561', shade: '#643b34' },
+    { color: '#646f59', light: '#88927a', shade: '#454e40' },
+    { color: '#526775', light: '#738793', shade: '#374954' },
+    { color: '#997449', light: '#b79466', shade: '#6b5035' }
+  ];
+  const bindingInk = '#382c28';
+  const pageEdge = '#cebc99';
+  const pageCream = '#efe3c9';
+
   // 8 Featured Named Volumes across Left & Right Bookcases (plus all surrounding vertical & stacked books clickable!)
   const FEATURED_SPECS = [
-    { id: 1, roman: 'I',    shelf: 'L', row: 0, u: 0.24, w: 8, h: 24, color: '#8c3b32', shade: '#6b2a23', band: '#e6c47a', titleEn: 'Volume I · Domestic Traces',    titleZh: '第一册 · 日常微痕' },
-    { id: 2, roman: 'II',   shelf: 'L', row: 0, u: 0.62, w: 7, h: 23, color: '#3b5e4c', shade: '#2a4537', band: '#dec07c', titleEn: 'Volume II · Borrowed Tastes',   titleZh: '第二册 · 借来的品味' },
-    { id: 3, roman: 'III',  shelf: 'L', row: 2, u: 0.18, w: 8, h: 25, color: '#394d66', shade: '#28374a', band: '#e4c785', titleEn: 'Volume III · Quiet Replies',     titleZh: '第三册 · 代回的话' },
-    { id: 4, roman: 'IV',   shelf: 'L', row: 2, u: 0.44, w: 7, h: 23, color: '#8f6334', shade: '#6e4a24', band: '#efd492', titleEn: 'Volume IV · Unsent Drafts',      titleZh: '第四册 · 未寄出的草稿' },
-    { id: 5, roman: 'V',    shelf: 'R', row: 0, u: 0.20, w: 8, h: 24, color: '#5e3d56', shade: '#452b3f', band: '#e6c888', titleEn: 'Volume V · Night Confessions',   titleZh: '第五册 · 深夜告解' },
-    { id: 6, roman: 'VI',   shelf: 'R', row: 1, u: 0.16, w: 8, h: 25, color: '#994933', shade: '#753523', band: '#f0d492', titleEn: 'Volume VI · Shared Secrets',     titleZh: '第六册 · 共享的秘密' },
-    { id: 7, roman: 'VII',  shelf: 'R', row: 1, u: 0.72, w: 8, h: 24, color: '#315963', shade: '#224047', band: '#dfc07c', titleEn: 'Volume VII · Proxy Signatures',  titleZh: '第七册 · 代签之名' },
-    { id: 8, roman: 'VIII', shelf: 'R', row: 2, u: 0.28, w: 8, h: 25, color: '#614030', shade: '#472d21', band: '#ebd08c', titleEn: 'Volume VIII · Familiar Voices', titleZh: '第八册 · 熟悉的声音' }
+    { id: 1, roman: 'I',    shelf: 'L', row: 0, u: 0.24, w: 8, h: 24, titleEn: 'Volume I · Domestic Traces',    titleZh: '第一册 · 日常微痕' },
+    { id: 2, roman: 'II',   shelf: 'L', row: 0, u: 0.62, w: 7, h: 23, titleEn: 'Volume II · Borrowed Tastes',   titleZh: '第二册 · 借来的品味' },
+    { id: 3, roman: 'III',  shelf: 'L', row: 2, u: 0.18, w: 8, h: 25, titleEn: 'Volume III · Quiet Replies',     titleZh: '第三册 · 代回的话' },
+    { id: 4, roman: 'IV',   shelf: 'L', row: 2, u: 0.44, w: 7, h: 23, titleEn: 'Volume IV · Unsent Drafts',      titleZh: '第四册 · 未寄出的草稿' },
+    { id: 5, roman: 'V',    shelf: 'R', row: 0, u: 0.20, w: 8, h: 24, titleEn: 'Volume V · Night Confessions',   titleZh: '第五册 · 深夜告解' },
+    { id: 6, roman: 'VI',   shelf: 'R', row: 1, u: 0.16, w: 8, h: 25, titleEn: 'Volume VI · Shared Secrets',     titleZh: '第六册 · 共享的秘密' },
+    { id: 7, roman: 'VII',  shelf: 'R', row: 1, u: 0.72, w: 8, h: 24, titleEn: 'Volume VII · Proxy Signatures',  titleZh: '第七册 · 代签之名' },
+    { id: 8, roman: 'VIII', shelf: 'R', row: 2, u: 0.28, w: 8, h: 25, titleEn: 'Volume VIII · Familiar Voices', titleZh: '第八册 · 熟悉的声音' }
   ];
 
   const EXTRA_TITLES = [
@@ -288,11 +299,6 @@
       return lSeed / 4294967296;
     };
 
-    const palette = [
-      ['#7d3e34', '#5e2c24'], ['#485e4d', '#334537'], ['#435366', '#2e3b4a'],
-      ['#8a633b', '#69492a'], ['#694846', '#4d3331'], ['#7a4c38', '#5c3728'],
-      ['#565261', '#3e3b47'], ['#8c7148', '#6b5534']
-    ];
     let extraIdx = 0;
 
     // Place 8 featured volumes first
@@ -310,9 +316,7 @@
         shelf: spec.shelf,
         row: spec.row,
         x, y, w: spec.w, h: spec.h,
-        color: spec.color,
-        shade: spec.shade,
-        band: spec.band,
+        ...cloth[(spec.id - 1) % cloth.length],
         titleEn: spec.titleEn,
         titleZh: spec.titleZh
       };
@@ -326,7 +330,6 @@
         key: 'folio-' + folioNum,
         featured: false,
         id: folioNum,
-        band: '#dfc484',
         titleEn: `${pair[0]} (#${folioNum})`,
         titleZh: `${pair[1]}（第 ${folioNum} 卷）`,
         ...props
@@ -360,7 +363,7 @@
               addExtraBook({
                 stacked: true, shelf: side, row: rowIdx,
                 x: sx, y: yb - sh, w: stackW, h: sh,
-                color: '#7d4035', shade: '#455966'
+                ...cloth[0]
               });
             }
           }
@@ -372,7 +375,7 @@
             addExtraBook({
               stacked: true, shelf: side, row: rowIdx,
               x: sx, y: yb - 15, w: stackW, h: 15,
-              color: '#3f5366', shade: '#873d33'
+              ...cloth[2]
             });
           }
         }
@@ -389,17 +392,32 @@
             x += 2; continue;
           }
           const h = 18 + Math.floor(sRnd() * 7);
-          const [col, shd] = palette[Math.floor(sRnd() * palette.length)];
+          const cover = cloth[Math.floor(sRnd() * cloth.length)];
           addExtraBook({
             stacked: false, shelf: side, row: rowIdx,
             x, y: yb - h, w, h,
-            color: col, shade: shd,
-            stripe: sRnd() > 0.4
+            ...cover
           });
           x += w + 1;
         }
       }
     });
+
+    for (let shelfY = yOff - 21; shelfY > 6; shelfY -= 46) {
+      for (const side of ['L', 'R']) {
+        const offset = side === 'L' ? 0 : pw - caseW;
+        let x = offset + 8;
+        while (x < offset + caseW - 13) {
+          const w = 5 + Math.floor(sRnd() * 4);
+          const h = 17 + Math.floor(sRnd() * 8);
+          addExtraBook({
+            shelf: side, x, y: shelfY - h, w, h,
+            ...cloth[Math.floor(sRnd() * cloth.length)]
+          });
+          x += w + 2;
+        }
+      }
+    }
 
     shelfBooks.push(...featured);
   }
@@ -428,6 +446,14 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
     rebuildShelfBooks();
+    const note = getLayout().notebook;
+    // A native button occupies the same projected coordinates as the painted notebook.
+    const left = (vw - pw * pixelScale) / 2 + (note.x - 3) * pixelScale;
+    const top = (vh - fullPh * pixelScale) / 2 + (note.y - 3) * pixelScale;
+    guideButton.style.left = left + 'px';
+    guideButton.style.top = top + 'px';
+    guideButton.style.width = (note.w + 5) * pixelScale + 'px';
+    guideButton.style.height = (note.h + 3) * pixelScale + 'px';
   }
 
   function clientToPx(clientX, clientY) {
@@ -507,16 +533,6 @@
         h: 46,
         labelEn: 'Sleeping Orange Tabby · Click to Pet',
         labelZh: '熟睡的橘猫 · 点击撸猫'
-      },
-      {
-        type: 'notebook',
-        id: 'notebook',
-        x: L.notebook.x - 2,
-        y: L.notebook.y - 4,
-        w: L.notebook.w + 6,
-        h: L.notebook.h + 6,
-        labelEn: 'Open Study Notebook · Click to Draw a Random Book',
-        labelZh: '摊开的读书笔记 · 点击随机抽阅一本书'
       },
       {
         type: 'clock',
@@ -848,6 +864,57 @@
   /* ==========================================================================
      2. WARM WOODEN BOOKCASES + FAIRY STRING LIGHTS + BOOKS + COZY PROPS
      ========================================================================== */
+  function drawBinding(x, y, book, hovered = false, surface = pctx) {
+    const fill = (left, top, width, height, ink) => {
+      surface.fillStyle = ink;
+      surface.fillRect(left, top, width, height);
+    };
+    const { w, h, color, light, shade } = book;
+    if (book.stacked) {
+      for (let i = 0; i < 3; i++) {
+        const cover = i === 0 ? book : cloth[(book.id + i) % cloth.length];
+        const left = x + (i === 0 ? 2 : 0);
+        const top = y + i * 5;
+        const width = w - (left - x);
+        fill(left, top, width, 5, bindingInk);
+        fill(left + 1, top, width - 2, 1, hovered ? pageCream : cover.light);
+        fill(left + 1, top + 1, 3, 3, cover.color);
+        fill(left + 4, top + 1, width - 5, 2, pageEdge);
+        fill(left + 4, top + 3, width - 5, 1, '#ab9475');
+      }
+      return;
+    }
+    fill(x, y + 1, w, h - 1, bindingInk);
+    fill(x + 1, y, w - 2, h - 1, color);
+    fill(x + 1, y + 1, 1, h - 3, light);
+    fill(x + w - 2, y + 1, 1, h - 2, shade);
+    fill(x + 1, y, w - 2, 1, hovered ? pageCream : light);
+    const stamp = book.featured ? '#dec79a' : '#c2ae8e';
+    fill(x + 2, y + 4, w - 4, 1, stamp);
+    fill(x + 2, y + h - 4, w - 4, 1, stamp);
+    if (book.featured || w >= 7) {
+      // The two leaves of a tiny open book form the press mark.
+      const mid = x + Math.floor((w - 1) / 2);
+      const cy = y + Math.floor(h / 2);
+      fill(mid - 1, cy - 1, 1, 2, stamp);
+      fill(mid + 1, cy - 1, 1, 2, stamp);
+      fill(mid, cy + 1, 1, 1, stamp);
+    }
+  }
+
+  function printGuideIllustration() {
+    const surface = document.getElementById('guideBooks').getContext('2d');
+    surface.fillStyle = pageEdge;
+    surface.fillRect(2, 38, 99, 2);
+    surface.fillStyle = '#ac9273';
+    surface.fillRect(5, 40, 94, 1);
+    // The frontispiece is a print of the same cloth volumes used on the shelves.
+    for (const [x, w, h, ink] of [[12, 9, 27, 0], [22, 8, 30, 0], [31, 12, 34, 2], [44, 9, 26, 1]]) {
+      drawBinding(x, 38 - h, { w, h, ...cloth[ink], featured: true }, false, surface);
+    }
+    drawBinding(56, 23, { w: 36, h: 15, stacked: true, id: 1, ...cloth[1] }, false, surface);
+  }
+
   function drawBookcases(L, time) {
     const { caseW } = L;
     const wBack = '#34211c';
@@ -874,10 +941,7 @@
       for (let ay = yOff - 21; ay > 6; ay -= 46) {
         px(c.x + 4, ay, c.w - 8, 5, wTrim);
         px(c.x + 4, ay + 4, c.w - 8, 1, wEdge);
-        for (let bx = c.x + 7; bx < c.x + c.w - 13; bx += 7) {
-          const bh = 18 + ((bx * 7) % 6);
-          px(bx, ay - bh, 6, bh, ((bx / 7) | 0) % 2 ? '#6e4338' : '#435463');
-        }
+
       }
 
       // Main 4 shelf planks
@@ -982,39 +1046,7 @@
       const isHovered = !bookOpen && hoveredHit && hoveredHit.id === b.key;
       const dy = isHovered ? -3 : 0;
 
-      if (b.stacked) {
-        // 3 horizontal stacked pixel books with cream page edges!
-        const colors = [b.color, b.shade, '#87633a'];
-        const bh = 5;
-        for (let s = 0; s < 3; s++) {
-          const sy = b.y + dy + s * bh;
-          const inset = s === 0 ? 2 : 0;
-          px(b.x + inset, sy, b.w - inset, bh, colors[s]);
-          px(b.x + inset + 2, sy + 1, b.w - inset - 4, bh - 2, '#dfd2b8');
-          if (isHovered) px(b.x + inset, sy, b.w - inset, 1, '#ffe49c');
-        }
-        continue;
-      }
-
-      // Vertical pixel book spine
-      px(b.x, b.y + dy, b.w, b.h, b.color);
-      px(b.x + b.w - 2, b.y + dy, 2, b.h, b.shade || '#3b241e');
-      px(b.x, b.y + dy, 1, b.h, 'rgba(255, 240, 210, 0.16)');
-
-      if (b.featured) {
-        // Gold foil bands + bright brass pixel stud on featured volumes I-VIII
-        px(b.x + 1, b.y + dy + 3, b.w - 2, 1, b.band);
-        px(b.x + 1, b.y + dy + b.h - 4, b.w - 2, 1, b.band);
-        px(b.x + Math.floor(b.w * 0.5) - 1, b.y + dy + 9, 2, 5, b.band);
-      } else if (b.stripe) {
-        px(b.x + 1, b.y + dy + 3, b.w - 2, 1, 'rgba(235, 206, 148, 0.45)');
-      }
-
-      if (isHovered) {
-        px(b.x, b.y + dy, b.w, 1, '#fff0b8');
-        px(b.x, b.y + dy, 1, b.h, '#fff0b8');
-        px(b.x + b.w - 1, b.y + dy, 1, b.h, '#fff0b8');
-      }
+      drawBinding(b.x, b.y + dy, b, isHovered);
     }
 
     // Draped Warm Golden Fairy String Lights across top shelves & down inner wooden posts (1:1 from reference!)
@@ -1511,24 +1543,24 @@
 
     // --- B. Open Study Notebook, Loose Sheets, Pencils, Pen & Eraser on Right Foreground Desk ---
     const { x: nx, y: ny } = L.notebook;
-    const noteHover = !bookOpen && hoveredHit && hoveredHit.id === 'notebook';
+    const rim = guideButton.matches(':hover, :focus-visible') ? '#e6bd84' : bindingInk;
+    const leaf = (points, fill, line) =>
+      pxPoly(points.map(([x, y]) => [nx + x, ny + y]), fill, line);
 
-    // White loose paper sheets peeking underneath
-    pxPoly([[nx - 4, ny + 12], [nx + 24, ny + 4], [nx + 49, ny + 15], [nx + 18, ny + 22]], '#d9ceba');
-    // Burgundy hardcover binding
-    const covCol = noteHover ? '#ffe299' : '#733129';
-    pxPoly([[nx, ny + 8], [nx + 24, ny + 1], [nx + 52, ny + 12], [nx + 22, ny + 22]], covCol, '#381b17');
-    // Left open cream page
-    pxPoly([[nx + 2, ny + 7], [nx + 23, ny + 1], [nx + 36, ny + 11], [nx + 18, ny + 19]], '#ebe0c8');
-    // Right open cream page
-    pxPoly([[nx + 24, ny + 1], [nx + 42, ny - 2], [nx + 53, ny + 9], [nx + 37, ny + 11]], '#dfd3ba');
-    // Center spine crease
-    pxLine(nx + 23, ny + 1, nx + 36, ny + 11, '#9e8b70', 1);
-    // Tiny pixel handwriting lines on both pages
-    for (let r = 0; r < 5; r++) {
-      pxLine(nx + 8 + r * 2, ny + 7 + r * 2, nx + 20 + r * 2, ny + 3 + r * 2, '#b3a388', 1);
-      pxLine(nx + 27 + r * 2, ny + 2 + r * 1.5, nx + 39 + r * 2, ny + 0 + r * 1.5, '#a8987e', 1);
-    }
+    leaf([[0, 10], [30, 2], [56, 12], [24, 24]], '#684333');
+    leaf([[-2, 8], [30, 0], [55, 10], [23, 22]], cloth[0].color, rim);
+    leaf([[0, 8], [14, 3], [24, 4], [30, 1], [40, 0], [53, 9],
+      [36, 14], [24, 20]], pageEdge, '#ab9475');
+    leaf([[0, 7], [13, 2], [23, 3], [35, 14], [25, 14], [15, 17]], pageCream);
+    leaf([[23, 3], [29, 0], [39, -2], [52, 8], [44, 10], [35, 14]], '#e2d2b0');
+    pxLine(nx + 23, ny + 3, nx + 35, ny + 14, '#b6a080');
+    // Cloth bookmark tucked into the right leaf.
+    leaf([[34, 8], [36, 7], [44, 12], [44, 15], [41, 14]], cloth[0].color);
+    pxLine(nx + 12, ny + 6, nx + 19, ny + 4, '#80634e');
+    pxLine(nx + 12, ny + 9, nx + 21, ny + 6, '#b49c7d');
+    pxLine(nx + 15, ny + 11, nx + 24, ny + 8, '#b49c7d');
+    pxLine(nx + 29, ny + 4, nx + 37, ny + 2, '#b49c7d');
+    pxLine(nx + 31, ny + 6, nx + 37, ny + 4, '#b49c7d');
 
     // Little white pixel eraser, yellow pencil, blue pencil & dark pen beside notebook (1:1 from reference!)
     if (nx + 68 < pw - 4) {
@@ -1565,6 +1597,31 @@
   /* ==========================================================================
      MAIN PIXEL-ART RENDER LOOP
      ========================================================================== */
+  function drawDeskGrain(top) {
+    const grain = 'rgba(59, 35, 29, .17)';
+    const glint = 'rgba(242, 194, 145, .17)';
+    for (const seam of [12, 30, 51]) {
+      px(0, top + seam, pw, 1, 'rgba(55, 33, 25, .21)');
+      px(0, top + seam + 1, pw, 1, 'rgba(242, 194, 145, .10)');
+    }
+    // Each motif is a few long, stepped fibres bending around a small lenticular knot.
+    for (const [u, row, run] of [[.16, 8, 32], [.85, 21, 46], [.49, 47, 42]]) {
+      const x = Math.round(pw * u), y = top + row;
+      px(x - run, y + 1, run - 12, 1, grain);
+      px(x - 12, y, 7, 1, grain);
+      px(x - 5, y - 1, 10, 1, grain);
+      px(x + 5, y, 8, 1, grain);
+      px(x + 13, y + 1, run - 8, 1, grain);
+      px(x - 8, y + 2, 14, 1, glint);
+      px(x - 3, y + 1, 6, 1, grain);
+    }
+    for (const [u, row, run] of [[.05, 41, 48], [.60, 6, 29], [.19, 26, 31], [.81, 39, 46]]) {
+      const x = Math.round(pw * u);
+      px(x, top + row, run, 1, grain);
+      px(x + run, top + row - 1, Math.round(run * .4), 1, grain);
+    }
+  }
+
   function renderFrame(ts) {
     animFrame = 0;
     const dt = prevTs ? Math.min(0.08, (ts - prevTs) / 1000) : 0.016;
@@ -1600,11 +1657,7 @@
         : lerpRGB([112, 76, 52], [84, 54, 37], k);
       px(0, y, pw, 1, rgb(dCol));
     }
-    // Subtle wood grain pixel streaks on desk
-    for (let gy = deskY + 6; gy < deskY + 52; gy += 8) {
-      px(14 + (gy * 13) % 40, gy, 34, 1, 'rgba(78, 46, 30, 0.28)');
-      px(pw - 90 - (gy * 7) % 50, gy + 3, 42, 1, 'rgba(78, 46, 30, 0.25)');
-    }
+    drawDeskGrain(deskY);
     // Desk front bevel lip & lower dark walnut drawers/cabinet
     px(0, deskY + 56, pw, 6, '#5c3928');
     px(0, deskY + 56, pw, 1, '#8c5b40');
@@ -1652,32 +1705,6 @@
     ctx.drawImage(pxCanvas, ox, oy, drawW, drawH);
 
     // 8. Crisp Screen-Space UI Overlays (Subtle Shelf Badges, Floating Reactions & Hover Tooltip)
-    // Subtle pulsing shelf hint badges before first book is pulled
-    if (!bookOpen) {
-      const badgeAlpha = !hasOpenedAnyBook ? (0.78 + 0.22 * Math.sin(time * 3)) : 0.68;
-      const badges = [
-        { cx: ox + (L.caseW * 0.5) * pixelScale, cy: oy + (yOff + 14) * pixelScale, txt: tStr('📚 SHELF I–IV', '📚 左侧书架 · 抽书') },
-        { cx: ox + (pw - L.caseW * 0.5) * pixelScale, cy: oy + (yOff + 14) * pixelScale, txt: tStr('📚 SHELF V–VIII', '📚 右侧书架 · 抽书') }
-      ];
-      ctx.save();
-      ctx.font = '600 11.5px "IBM Plex Mono", "PingFang SC", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      for (const b of badges) {
-        const bw = ctx.measureText(b.txt).width + 16;
-        const bx = Math.round(b.cx - bw * 0.5);
-        const by = Math.round(b.cy + 34);
-        ctx.fillStyle = 'rgba(38, 23, 18, 0.88)';
-        ctx.fillRect(bx, by, bw, 21);
-        ctx.strokeStyle = `rgba(242, 202, 126, ${badgeAlpha})`;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(bx, by, bw, 21);
-        ctx.fillStyle = '#f7e4bc';
-        ctx.fillText(b.txt, b.cx, by + 11);
-      }
-      ctx.restore();
-    }
-
     // Floating feedback hints
     for (let i = floatHints.length - 1; i >= 0; i--) {
       const fh = floatHints[i];
@@ -1740,6 +1767,11 @@
     if (reduced.matches) schedule();
   });
 
+  canvas.addEventListener('pointerleave', () => { hoveredHit = null; schedule(); });
+  for (const event of ['focus', 'blur', 'pointerenter', 'pointerleave']) {
+    guideButton.addEventListener(event, schedule);
+  }
+
   canvas.addEventListener('click', e => {
     if (bookOpen) return;
     const pt = clientToPx(e.clientX, e.clientY);
@@ -1752,10 +1784,6 @@
     if (hit.type === 'volume') {
       if (window.studyAudio) window.studyAudio.sfxClick(540);
       if (window.openStudyBook) window.openStudyBook(hit.vol);
-    } else if (hit.type === 'notebook') {
-      if (window.studyAudio) window.studyAudio.sfxClick(540);
-      const vol = window.studyRoom.pickRandomVolume();
-      if (window.openStudyBook) window.openStudyBook(vol);
     } else if (hit.type === 'tank') {
       feedFish();
     } else if (hit.type === 'cat') {
@@ -1783,6 +1811,7 @@
     else { prevTs = 0; schedule(); }
   });
 
+  printGuideIllustration();
   resize();
   schedule();
 
@@ -1790,7 +1819,6 @@
     setLanguage(l) { lang = l; schedule(); },
     setBookOpen(open, bookKey = null) {
       bookOpen = Boolean(open);
-      if (open) hasOpenedAnyBook = true;
       activeBookKey = open ? bookKey : null;
       hoveredHit = null;
       canvas.style.cursor = 'default';

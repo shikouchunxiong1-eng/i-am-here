@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#1e1615">
   <title>THE NEXT WORD ／ 下一句话</title>
-  <link rel="stylesheet" href="authorization.css?v=source-audit1">
+  <link rel="stylesheet" href="authorization.css?v=cloth-guide1">
   <script defer src="verified.js?v=source-audit1"></script>
   <script defer src="audio.js?v=pixel2"></script>
-  <script defer src="study.js?v=pixel2"></script>
-  <script defer src="authorization.js?v=source-audit1"></script>
+  <script defer src="study.js?v=cloth-guide1"></script>
+  <script defer src="authorization.js?v=cloth-guide1"></script>
 </head>
 <body>
   <canvas id="studyCanvas"></canvas>
@@ -25,12 +25,16 @@
       <button id="language" class="language" type="button" aria-label="Switch language">中文</button>
     </header>
 
+    <button id="deskGuideButton" class="desk-guide-button" type="button" aria-haspopup="dialog" aria-controls="deskGuide">
+      <span id="deskGuideLabel" class="guide-tab">Introduction</span>
+    </button>
+
     <main class="reader" id="readerOverlay" hidden>
       <div class="book" id="book">
         <aside class="left-page" id="leftPage"></aside>
         <div class="page-stack">
           <article class="sheet" id="sheet">
-            <header class="page-header"><span id="pageSection"></span><span id="pageNumber"></span></header>
+            <header class="page-header"><span id="pageSection" tabindex="-1"></span><span id="pageNumber"></span></header>
             <div id="pageBody" class="page-body"></div>
             <footer class="page-footer"><span id="footBrand">THE NEXT WORD</span><span id="footNumber"></span></footer>
           </article>
@@ -52,6 +56,33 @@
       <button id="rainToggleBtn" class="rain-btn" type="button">❄️ Snow</button>
     </footer>
   </div>
+
+  <dialog id="deskGuide" class="desk-guide" aria-labelledby="guideTitle">
+    <div class="guide-spread">
+      <section class="guide-leaf guide-flyleaf">
+        <p class="guide-running" id="guideKind"></p>
+        <h1 id="guideTitle" tabindex="-1" autofocus></h1>
+        <canvas id="guideBooks" width="106" height="46" aria-hidden="true"></canvas>
+        <p class="guide-premise" id="guidePremise"></p>
+        <p class="guide-credit"><span id="guideCreditStart"></span><a href="https://huggingface.co/datasets/allenai/WildChat-1M" target="_blank" rel="noopener noreferrer">WildChat</a><span id="guideCreditEnd"></span></p>
+      </section>
+      <section class="guide-leaf guide-instructions" aria-labelledby="guideHow">
+        <div class="guide-head">
+          <h2 id="guideHow"></h2>
+          <button id="guideLanguage" class="guide-language" type="button"></button>
+        </div>
+        <ol>
+          <li id="guideChoose"></li>
+          <li id="guideTurn"></li>
+          <li id="guideSource"></li>
+        </ol>
+        <div class="guide-actions">
+          <button id="guideRead" type="button"></button>
+          <button id="guideShelves" type="button"></button>
+        </div>
+      </section>
+    </div>
+  </dialog>
 
   <!-- Interactive Espresso Coffee Maker Nook (modeled after Chill Pulse coffee station) -->
   <dialog id="coffeeModal" class="coffee-modal" aria-labelledby="coffeeTitle">

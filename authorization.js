@@ -15,6 +15,8 @@ const drawBookBtn = select('drawBookBtn');
 const returnShelfBtn = select('returnShelfBtn');
 const roomHint = select('roomHint');
 const coffeeModal = select('coffeeModal');
+const deskGuide = select('deskGuide');
+const deskGuideButton = select('deskGuideButton');
 
 const totalPages = 22;
 let language = 'en';
@@ -381,18 +383,53 @@ function updateMusicBarUI() {
   rainBtn.classList.toggle('active', window.studyAudio.isRaining());
 }
 
+function renderDeskGuide() {
+  deskGuideButton.hidden = isBookOpen;
+  select('deskGuideLabel').textContent = t('Introduction', '作品导读');
+  deskGuideButton.setAttribute('aria-label', t('Open the introduction on the desk', '打开桌上的作品导读'));
+  select('guideKind').textContent = t('Introduction', '作品导读');
+  select('guideTitle').textContent = t('The Next Word', '下一句话');
+  select('guidePremise').textContent = t(
+    'Planning dinner and finding the words for an apology are both things people ask of AI. What changes when the machine that helps us through the day begins to speak for us?',
+    '有人请 AI 想晚饭做什么，也有人请它想一句道歉的话。当帮我们过日子的机器开始替我们开口，会发生什么？'
+  );
+  select('guideCreditStart').textContent = t('The prompts come from ', '书中的提问取自 ');
+  select('guideCreditEnd').textContent = t(
+    ' and published sources. The chapters bring different people’s words together. The AI voice you encounter later is fictional.',
+    ' 数据集和公开文献。每一章都把不同人的话编排在一起。后来出现的 AI 独白是为这件作品创作的。'
+  );
+  select('guideHow').textContent = t('How to read', '怎样阅读');
+  select('guideChoose').textContent = t(
+    'Pick a book from either shelf, or draw one below. Each reading brings together 22 prompts in five chapters.',
+    '从任一侧书架挑一本书，也可以点下方按钮随机抽一本。每次阅读都有五章，共 22 个提问。'
+  );
+  select('guideTurn').textContent = t(
+    'Tap a page edge to turn it. You can also swipe left or right, or use the arrow keys.',
+    '点书页边缘翻页，也可以左右轻扫，或使用键盘的左右方向键。'
+  );
+  select('guideSource').textContent = t(
+    'Follow a question to its source. Return to the shelves whenever you want a different selection.',
+    '点提问可以查看原始出处。想读另一组提问，就把书放回书架，再挑一本。'
+  );
+  select('guideLanguage').textContent = t('中文', 'EN');
+  select('guideLanguage').setAttribute('aria-label', t('切换至中文', 'Switch to English'));
+  select('guideRead').textContent = t('Draw a book →', '随机抽一本 →');
+  select('guideShelves').textContent = t('Back to the shelves', '回到书架');
+}
+
 function renderInterface() {
   document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN';
   select('language').textContent = t('中文', 'EN');
   select('language').setAttribute('aria-label', t('切换至中文', 'Switch to English'));
+  renderDeskGuide();
   if (drawBookBtn) {
-    drawBookBtn.textContent = t('📚 Pull a Random Book', '📚 随机抽一本书');
+    drawBookBtn.textContent = t('Draw a book', '随机抽书');
     drawBookBtn.hidden = isBookOpen;
   }
   returnShelfBtn.textContent = t('← Return Book to Shelf', '← 合上并放回书架');
   roomHint.textContent = isBookOpen
     ? t(`${currentVolume.titleEn} · Return this book to draw another`, `正在阅读：${currentVolume.titleZh}（放回书架后可抽取另一本）`)
-    : t('Click any book on the shelves to read · Click mug to brew coffee, fish tank to feed, or pet the orange cat', '点击两侧书架抽书阅读 · 点击咖啡杯做咖啡 / 鱼缸喂鱼 / 撸橘猫');
+    : t('Choose a book from either shelf, or open the introduction on the desk.', '从两侧书架挑一本书，或先翻开桌上的导读。');
   select('navigation').textContent = t(
     'Click page edges  ·  Arrow keys  ·  Mouse wheel  ·  [Esc] Return to shelf',
     '点击书页边缘翻页  ·  方向键  ·  滚轮  ·  [Esc] 放回书架换书'
@@ -472,7 +509,9 @@ function render(options = {}) {
 /* Open a book pulled from the panoramic study bookshelf -> fresh random escalating 22-page draw! */
 window.openStudyBook = function openStudyBook(vol) {
   if (coffeeModal.open) coffeeModal.close();
+  if (deskGuide.open) deskGuide.close();
   if (vol) currentVolume = vol;
+  book.style.setProperty('--cloth-cover', currentVolume.color);
   isBookOpen = true;
   group = 0;
   sealed = false;
@@ -508,16 +547,24 @@ function closeBookToShelf() {
     window.studyRoom.setTimeState({ progress: 0, rewinding: false, mechanical: false });
   }
   renderInterface();
+  drawBookBtn.focus({ preventScroll: true });
 }
 
-if (drawBookBtn) {
-  drawBookBtn.onclick = () => {
-    const vol = window.studyRoom && window.studyRoom.pickRandomVolume
-      ? window.studyRoom.pickRandomVolume()
-      : currentVolume;
-    window.openStudyBook(vol);
-  };
+function drawRandomBook() {
+  const vol = window.studyRoom?.pickRandomVolume() || currentVolume;
+  window.openStudyBook(vol);
 }
+
+drawBookBtn.onclick = drawRandomBook;
+deskGuideButton.onclick = () => deskGuide.showModal();
+select('guideShelves').onclick = () => deskGuide.close();
+select('guideRead').onclick = () => {
+  drawRandomBook();
+  select('pageSection').focus({ preventScroll: true });
+};
+deskGuide.addEventListener('click', event => {
+  if (event.target === deskGuide) deskGuide.close();
+});
 returnShelfBtn.onclick = closeBookToShelf;
 readerOverlay.addEventListener('click', e => {
   if (e.target === readerOverlay && !sealed && !turning) {
@@ -850,13 +897,15 @@ select('rainToggleBtn').onclick = () => {
   updateMusicBarUI();
 };
 
-select('language').onclick = () => {
+function switchLanguage() {
   if (sealed) return;
   language = language === 'en' ? 'zh' : 'en';
   try { localStorage.setItem('by-proxy-language', language); } catch {}
   renderInterface();
   if (isBookOpen) render();
-};
+}
+select('language').onclick = switchLanguage;
+select('guideLanguage').onclick = switchLanguage;
 
 previous.onclick = () => advance(-1);
 next.onclick = () => advance(1);
