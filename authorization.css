@@ -698,10 +698,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid #f0c978; outline-offs
   z-index: 2;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   padding: clamp(16px, 2.2vw, 26px) 6px clamp(24px, 4vh, 42px) 0;
 }
 
@@ -709,6 +710,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #f0c978; outline-offs
   font: 500 clamp(23px, 2.4vw, 33px)/1.44 Georgia, "Songti SC", "Songti TC", "SimSun", serif;
   margin: 0;
   letter-spacing: .015em;
+  overflow-wrap: anywhere;
   color: var(--ink);
   text-shadow: 0 1px 0 rgba(255, 250, 230, 0.46);
   animation: promptFade .24s ease-out;

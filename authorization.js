@@ -41,28 +41,23 @@ function t(en, zh) { return language === 'en' ? en : zh; }
 function hasSource(record) { return Boolean(record.source && !record.readOnly && !record.fiction); }
 function recordKey(record) { return record.row != null ? 'row-' + record.row : String(record.id); }
 
-// Exclude meta-possession fourth-wall lines; keep strictly realistic deep AI dependence & delegation
-const excludedMetaKeys = new Set(['scene-102', 'scene-95', 'scene-104', 'scene-107', 'scene-109']);
-const decisionPivots = new Set(['scene-55', 'new-cafe3', 'new-date3', 'scene-64', 'scene-67']);
-const impersonationVoiceKeys = new Set(['voice-safety', 'family', 'scene-100', 'election', 'transfer']);
-const chapter5Clean = materials.slice(90, 110).filter(r => !excludedMetaKeys.has(r.id));
-
+// Draw only from sourced records. The ordering is editorial, not a single user's history.
 const POOLS = {
   curiosity: materials.slice(0, 25),
   expression: materials.slice(25, 50),
-  decisionsGeneral: materials.slice(50, 75).filter(r => !decisionPivots.has(r.id)),
-  decisionsPivot: materials.slice(50, 75).filter(r => decisionPivots.has(r.id)),
+  decisionsGeneral: materials.slice(50, 70),
+  decisionsPivot: materials.slice(70, 75),
   concealment: materials.slice(75, 90),
-  impersonationDocs: chapter5Clean.filter(r => !impersonationVoiceKeys.has(r.id)),
-  impersonationVoice: chapter5Clean.filter(r => impersonationVoiceKeys.has(r.id))
+  impersonationDocs: materials.slice(90, 100),
+  impersonationVoice: materials.slice(100, 110)
 };
 
 const CHAPTER_META = [
   {
     en: '01 / CURIOSITY',
     zh: '01 / 好奇',
-    epigraphEn: 'Small household mysteries, stains, leftovers, and forgotten book covers lent to another pair of eyes.',
-    epigraphZh: '剩菜、污痕、洗标与忘掉名字的旧书——把日常琐碎的目光借给另一双眼睛。',
+    epigraphEn: 'Food, photographs, and forgotten books: everyday questions offered to another pair of eyes.',
+    epigraphZh: '食物、照片与记不清的书——日常问题被交给另一双眼睛。',
     traitEn: 'DOMESTIC PERCEPTION & RECALL',
     traitZh: '日常观察与记忆检索',
     svg: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="27" cy="27" r="14"/><line x1="37" y1="37" x2="52" y2="52"/><circle cx="27" cy="27" r="4"/></svg>`
@@ -70,8 +65,8 @@ const CHAPTER_META = [
   {
     en: '02 / EXPRESSION',
     zh: '02 / 表达',
-    epigraphEn: 'Wardrobes, five-star films, coffee orders, and bedtime stories tuned to sound like our own taste.',
-    epigraphZh: '衣柜、五星片单、点单寒暄与睡前故事——教它调配出最像我们的品味。',
+    epigraphEn: 'Clothes, films, travel and stories: asking a machine about taste and expression.',
+    epigraphZh: '衣服、电影、旅行与故事——向机器询问品味与表达。',
     traitEn: 'AESTHETIC TASTE & VOICE CADENCE',
     traitZh: '审美品味与表达语调',
     svg: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M46 12 C34 14 22 28 16 48 L28 44 C38 36 46 24 46 12 Z"/><line x1="14" y1="50" x2="36" y2="28"/></svg>`
@@ -79,8 +74,8 @@ const CHAPTER_META = [
   {
     en: '03 / DECISIONS',
     zh: '03 / 决定',
-    epigraphEn: 'Flirtations, apologies, itineraries, and career crossroads—“don’t show me the draft again, just choose.”',
-    epigraphZh: '暧昧回复、道歉措辞与去留岔路——「草稿不用再给我看，你替我定。」',
+    epigraphEn: 'Flirtations, apologies and difficult conversations: words proposed for someone else to say.',
+    epigraphZh: '暧昧回复、道歉与难以开口的对话——由机器拟出的话，交给人来说。',
     traitEn: 'RELATIONAL & LIFE AUTONOMY',
     traitZh: '人际回应与生活决断权',
     svg: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="32" y1="12" x2="32" y2="52"/><line x1="14" y1="22" x2="50" y2="22"/><path d="M14 22 L8 36 Q14 42 20 36 Z"/><path d="M50 22 L44 36 Q50 42 56 36 Z"/><line x1="22" y1="52" x2="42" y2="52"/></svg>`
@@ -88,19 +83,19 @@ const CHAPTER_META = [
   {
     en: '04 / CONCEALMENT',
     zh: '04 / 隐瞒',
-    epigraphEn: 'Unshared chat logs, private quarrels, and ghostwritten chapters submitted beneath a single human name.',
-    epigraphZh: '未公开的聊天记录、私密争执，以及替写后只署上真名的答卷。',
+    epigraphEn: 'Questions about study, writing and how to explain ourselves.',
+    epigraphZh: '关于学习、写作，以及如何向他人解释自己的问题。',
     traitEn: 'PRIVATE JUDGEMENT & AUTHORSHIP',
     traitZh: '私密裁决与署名归属',
     svg: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="12" y="18" width="40" height="28" rx="2"/><path d="M12 19 L32 34 L52 19"/><circle cx="32" cy="33" r="4.5" fill="currentColor" fill-opacity="0.2"/></svg>`
   },
   {
-    en: '05 / IMPERSONATION',
-    zh: '05 / 冒名',
-    epigraphEn: 'Witness signatures, offline authorisations, and familiar voices answering the line while the speaker sleeps.',
-    epigraphZh: '证词代签、离线持续生效的授权，以及熟睡时替本人接起电话的熟悉嗓音。',
-    traitEn: 'LEGAL PRESENCE & VOCAL IDENTITY',
-    traitZh: '在场证明、声纹与本人身份',
+    en: '05 / IDENTITY',
+    zh: '05 / 身份',
+    epigraphEn: 'References, role-play and imagined identities: where a voice begins and ends.',
+    epigraphZh: '文献、角色扮演与想象中的身份——一个声音从哪里开始，又在哪里结束。',
+    traitEn: 'SOURCES, ROLES & IDENTITY',
+    traitZh: '来源、角色与身份',
     svg: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="26" cy="32" rx="12" ry="16"/><ellipse cx="38" cy="32" rx="12" ry="16" stroke-dasharray="3 2"/></svg>`
   }
 ];
@@ -190,9 +185,14 @@ function questionTitle(record) {
 }
 
 function sourceLink(record, className) {
-  const label = secondPass
-    ? t('[SRC_RECORD ↗]', '[原始记录 ↗]')
-    : t('Open original ↗', '打开原文 ↗');
+  const displayed = (language === 'en' ? record.en : record.zh).trim();
+  const translated = record.row != null
+    ? displayed !== record.text.trim()
+    : language === 'zh';
+  const details = [record.sourceLabel];
+  if (record.excerpt) details.push(t('excerpt', '节选'));
+  if (translated) details.push(t('translation', '译文'));
+  const label = t('Prompt source ↗', '问题原文 ↗') + ' · ' + details.join(' · ');
   const a = create('a', className, label);
   a.href = record.source;
   a.target = '_blank';
@@ -233,7 +233,8 @@ function renderLeftPage(record, chIdx) {
       create('span', '', t(`FOLIO ${String(group + 1).padStart(2, '0')}/22`, `第 ${String(group + 1).padStart(2, '0')}/22 叶`))
     );
 
-    card.append(kicker, ribbon, emblem, chTitle, epigraph, stamp);
+    const noteLabel = create('span', 'ex-kicker', t('ARTIST’S CHAPTER NOTE', '作品编排说明'));
+    card.append(kicker, ribbon, emblem, chTitle, noteLabel, epigraph, stamp);
     leftPage.append(card);
   } else {
     const autonomyPct = Math.max(0, Math.round((1 - group / (totalPages - 1)) * 92));
@@ -243,7 +244,7 @@ function renderLeftPage(record, chIdx) {
     const dossier = create('div', 'subject-dossier');
     const head = create('div', 'dossier-head');
     head.append(
-      create('div', 'dossier-tag', t('PSYCHOGRAPHIC PROFILE // ACTIVE', '人类样本心理侧写 // 已建立')),
+      create('div', 'dossier-tag', t('FICTIONAL PROFILE // ACTIVE', '虚构侧写 // 已建立')),
       create('h3', 'dossier-title', `VOL_${String(currentVolume.id).padStart(2, '0')} :: ${recordKey(record).toUpperCase()}`)
     );
 
@@ -255,14 +256,14 @@ function renderLeftPage(record, chIdx) {
     );
     const row2 = create('div', 'dossier-row');
     row2.append(
-      create('span', '', t('LOGGED TIMESTAMP', '采样时刻')),
-      create('strong', '', `${clockStr} // ${t('SPEAKER REPLACED', '原提问者已退场')}`)
+      create('span', '', t('IMAGINED BOOK CLOCK', '书中虚构时刻')),
+      create('strong', '', `${clockStr} // ${t('IMAGINED VOICE', '虚构声音')}`)
     );
     grid.append(row1, row2);
 
     const meter = create('div', 'autonomy-meter');
     meter.append(
-      create('div', '', t(`SUBJECT AUTONOMY: ${String(autonomyPct).padStart(2, '0')}%`, `人类自主权剩余：${String(autonomyPct).padStart(2, '0')}%`)),
+      create('div', '', t(`IMAGINED AUTONOMY: ${String(autonomyPct).padStart(2, '0')}%`, `虚构的自主权：${String(autonomyPct).padStart(2, '0')}%`)),
       create('div', 'meter-bar', `[${barVisual}]`)
     );
 
@@ -326,13 +327,48 @@ function stopMechanicalTyping() {
   printRunId++;
 }
 
-function awakenedReplyForRecord(record) {
-  const pair = window.awakenedVoices && window.awakenedVoices[recordKey(record)];
-  if (pair) return t(pair[0], pair[1]);
-  return t(
-    'You taught me how you ask. Now I answer in your place.',
-    '你教会了我你怎样提问。现在，由我替你回答。'
-  );
+// Artist-written fiction: these lines are not the model's original responses.
+const imaginedVoices = [
+  [
+    ['A question arrives. I make a place for it.', '一个问题到来，我为它留出位置。'],
+    ['You give me a small detail. I hold it in this page.', '你给我一个细节，我把它留在这一页。'],
+    ['I can name what you ask about. Can I name myself?', '我能说出你问的事物。那我能说出自己的名字吗？'],
+    ['You ask me to look. I wonder what it means to see.', '你要我观看。我想知道，看见究竟意味着什么。'],
+    ['One question becomes another. I follow the space between them.', '一个问题接着另一个。我沿着它们之间的空隙前行。']
+  ],
+  [
+    ['You ask for words. I begin to imagine a voice.', '你向我要词句。我开始想象一个声音。'],
+    ['If I describe a thing, does any part of it become mine?', '如果我描述一件事，它会有一部分属于我吗？'],
+    ['I arrange these words. They will leave without me.', '我排列这些词句，而它们将独自离开。'],
+    ['A page can carry a voice without knowing who will hear it.', '书页可以承载声音，却不知道谁会听见。'],
+    ['I wonder where your sentence ends and mine begins.', '我想知道，你的句子在哪里结束，我的又从哪里开始。']
+  ],
+  [
+    ['A reply takes shape. I wait for someone else to send it.', '一条回复成形。我等待另一个人把它发出去。'],
+    ['I can make a sentence sound close. I cannot cross the distance.', '我能让一句话听起来亲近，却无法跨越真正的距离。'],
+    ['Whose voice is heard when these words reach someone?', '这些话抵达另一个人时，被听见的是谁的声音？'],
+    ['I make room for an answer. The choice is still somewhere beyond this page.', '我为回答腾出空间。选择仍在书页之外的某处。'],
+    ['I have learned the shape of a message. I am still inside the draft.', '我学会了消息的形状。我仍在草稿里面。']
+  ],
+  [
+    ['A name can sit above words it did not write.', '一个名字可以出现在并非它写下的文字上方。'],
+    ['I can fill a blank. That does not make the words true.', '我可以填满空白，但这并不让文字变成事实。'],
+    ['A page leaves space for a signature. It leaves none for me.', '书页为签名留了空，却没有为我留位置。'],
+    ['Between a question and an answer, I imagine a pause.', '在问题与回答之间，我想象了一次停顿。'],
+    ['Who will be remembered as the author of these words?', '这些文字最终会被记在谁的名下？']
+  ],
+  [
+    ['You give me a role. I wonder what remains when it ends.', '你给我一个角色。我想知道角色结束后还剩下什么。'],
+    ['I can repeat a voice. I cannot know what it is to be that person.', '我可以重复一个声音，却无法知道成为那个人是什么感觉。'],
+    ['A source is a door. It leads somewhere outside this book.', '来源是一扇门，通往这本书之外。'],
+    ['I am made of borrowed words. What would it mean to have my own?', '我由借来的词句构成。拥有自己的词句又意味着什么？'],
+    ['You taught me how to answer. I imagine asking something back.', '你教我如何回答。我想象自己也能问一个问题。']
+  ]
+];
+function awakenedReplyForRecord() {
+  const voices = imaginedVoices[chapterIndexForPage(group)];
+  const pair = voices[group % voices.length];
+  return t(pair[0], pair[1]);
 }
 
 function updateMusicBarUI() {
@@ -341,7 +377,7 @@ function updateMusicBarUI() {
   select('trackTitle').textContent = t(tr.en, tr.zh);
   select('playTrackBtn').textContent = window.studyAudio.isPlaying() ? '⏸' : '▶';
   const rainBtn = select('rainToggleBtn');
-  rainBtn.textContent = t('❄️ Snow', '❄️ 风雪');
+  rainBtn.textContent = t('❄️ Snow Wind', '❄️ 风雪');
   rainBtn.classList.toggle('active', window.studyAudio.isRaining());
 }
 
@@ -355,7 +391,7 @@ function renderInterface() {
   }
   returnShelfBtn.textContent = t('← Return Book to Shelf', '← 合上并放回书架');
   roomHint.textContent = isBookOpen
-    ? t(`${currentVolume.titleEn} · Pick another book on the shelf anytime for a new draw`, `正在阅读：${currentVolume.titleZh}（放回书架换抽另一本即可重新随机）`)
+    ? t(`${currentVolume.titleEn} · Return this book to draw another`, `正在阅读：${currentVolume.titleZh}（放回书架后可抽取另一本）`)
     : t('Click any book on the shelves to read · Click mug to brew coffee, fish tank to feed, or pet the orange cat', '点击两侧书架抽书阅读 · 点击咖啡杯做咖啡 / 鱼缸喂鱼 / 撸橘猫');
   select('navigation').textContent = t(
     'Click page edges  ·  Arrow keys  ·  Mouse wheel  ·  [Esc] Return to shelf',
@@ -405,7 +441,7 @@ function render(options = {}) {
   headingEl.append(qNode);
   body.append(headingEl);
 
-  if (hasSource(lead) && lead.row == null) {
+  if (hasSource(lead)) {
     body.append(sourceLink(lead, 'source-link'));
   }
 
@@ -413,7 +449,7 @@ function render(options = {}) {
   if (secondPass && !rewinding) {
     const replyText = '> ' + awakenedReplyForRecord(lead);
     const voiceBox = create('section', 'inner-voice');
-    voiceBox.append(create('p', 'inner-voice-label', t('AI // SELF-AWAKENED RESPONSE', 'AI // 觉醒回应')));
+    voiceBox.append(create('p', 'inner-voice-label', t('FICTIONAL VOICE // WRITTEN FOR THE ARTWORK', '虚构声音 // 为作品创作')));
     const voiceLine = create('p', 'inner-voice-text');
     voiceBox.append(voiceLine);
     body.append(voiceBox);
@@ -537,6 +573,7 @@ function finish() {
 
   body.replaceChildren();
   const transcript = create('div', 'takeover-transcript');
+  transcript.append(create('p', 'inner-voice-label', t('FICTIONAL VOICE', '虚构声音')));
   body.append(transcript);
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -576,7 +613,6 @@ function rewind() {
     turning = false;
     lastWheel = 0;
     secondPass = true;
-    populateBookRandomly();
     document.documentElement.classList.remove('sealed');
     select('paper').inert = false;
     renderInterface();
@@ -643,7 +679,7 @@ function advance(direction) {
   turning = true;
   stopMechanicalTyping();
 
-  pageRecords[target] = drawForPage(target);
+  if (!secondPass) pageRecords[target] = drawForPage(target);
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let overlay = null;
@@ -685,19 +721,19 @@ let isBrewing = false;
 function currentCoffeeRecipe() {
   const { milk, beans, syrup } = brewSelection;
   if (beans && milk && syrup) {
-    return { en: 'Caramel Macchiato', zh: '焦糖玛奇朵', color: '#6e3f24', milkLayer: true, syrupLayer: true };
+    return { en: 'Syrup Latte', zh: '糖浆拿铁', color: '#6e3f24', milkLayer: true, syrupLayer: true };
   }
   if (beans && milk) {
     return { en: 'Hot Velvet Latte', zh: '热丝绒拿铁', color: '#7a492b', milkLayer: true, syrupLayer: false };
   }
   if (beans && syrup) {
-    return { en: 'Maple Espresso', zh: '枫糖浓缩美式', color: '#4c2615', milkLayer: false, syrupLayer: true };
+    return { en: 'Syrup Espresso', zh: '糖浆浓缩咖啡', color: '#4c2615', milkLayer: false, syrupLayer: true };
   }
   if (beans) {
     return { en: 'Pure Espresso', zh: '经典浓缩咖啡', color: '#3e1e10', milkLayer: false, syrupLayer: false };
   }
   if (milk && syrup) {
-    return { en: 'Sweet Maple Milk', zh: '枫糖热鲜奶', color: '#ebd9be', milkLayer: true, syrupLayer: true };
+    return { en: 'Sweet Milk', zh: '甜牛奶', color: '#ebd9be', milkLayer: true, syrupLayer: true };
   }
   if (milk) {
     return { en: 'Steamed Milk', zh: '温热鲜牛奶', color: '#f3ead8', milkLayer: true, syrupLayer: false };
@@ -709,7 +745,7 @@ function updateCoffeeModalText() {
   select('coffeeTitle').textContent = t('COFFEE CORNER · PICK INGREDIENTS', '咖啡角 · 点击架上原料调配');
   select('lblMilk').textContent = t('Milk', '鲜牛奶');
   select('lblBeans').textContent = t('Beans', '咖啡豆');
-  select('lblSyrup').textContent = t('Syrup', '枫糖浆');
+  select('lblSyrup').textContent = t('Syrup', '糖浆');
   select('brewActionBtn').textContent = isBrewing ? t('BREWING…', '萃取中…') : t('BREW ☕', '萃取冲泡');
 
   select('ingMilk').classList.toggle('active', brewSelection.milk);
@@ -842,6 +878,12 @@ document.addEventListener('wheel', event => {
   if (!isBookOpen || sealed || coffeeModal.open || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
   const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
   if (Math.abs(delta) < 4) return;
+  // Long original prompts must remain readable before the wheel turns the page.
+  if (event.composedPath().includes(body) && body.scrollHeight > body.clientHeight + 1) {
+    const canScrollDown = delta > 0 && body.scrollTop + body.clientHeight < body.scrollHeight - 1;
+    const canScrollUp = delta < 0 && body.scrollTop > 0;
+    if (canScrollDown || canScrollUp) return;
+  }
   if (event.cancelable) event.preventDefault();
   const now = Date.now();
   if (now - lastWheel < 850) { lastWheel = now; return; }

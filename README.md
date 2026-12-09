@@ -4,14 +4,12 @@ An interactive internet art project exploring the delegation of decisions, speec
 
 The site is static. Open `index.html`, or serve this directory with any static web server.
 
-## Materials
+## Current winter study-room edition
 
-Some conversation prompts and responses are selected from [WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M), published by Ai2 under [ODC Attribution 1.0](https://opendatacommons.org/licenses/by/1-0/). `current-selection.csv` records the WildChat dialogues in the current version, their page numbers, original text and source links. `wildchat-selection.csv` preserves an earlier exploratory selection. Personal accounts, reports and legal materials link to their original publications. Some responses and the voice in the second reading are created for the artwork. Translations use machine translation.
+The current reader displays one sourced prompt per page and randomly draws from curated groups while preserving the visual study room and the fictional takeover sequence. All 107 WildChat prompts and three publication excerpts were checked against their sources on 9 December 2026. The title and source link open the original record; translated text and article excerpts are marked. See [SOURCE-AUDIT.md](SOURCE-AUDIT.md) and [verified-selection.csv](verified-selection.csv) for the full scope, verification method, translations and limitations.
 
-The accompanying CSV files document work with the [SearchEnginesBookmarklet](https://medialab.github.io/SearchEnginesBookmarklet/), [Search Image Tagger](https://internetpoetics.neocities.org/search-image-tagger/) and [CSV Text Explorer](https://internetpoetics.neocities.org/csv-text-explorer/).
+The second-pass voice, chapter notes and fictional profile are authored elements of the artwork, not source quotations. The preserved `v1.html` and `v1/` are historical versions with earlier material, and should not be represented as source-verified. They have been left intact.
 
-Project concept and direction by the student. OpenAI Codex assisted with source selection, translation, text and implementation.
+The project incorporates selected conversations from [WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M), published by Ai2 under [ODC Attribution 1.0](https://opendatacommons.org/licenses/by/1-0/). The older exploratory CSV files document experiments with the [SearchEnginesBookmarklet](https://medialab.github.io/SearchEnginesBookmarklet/), [Search Image Tagger](https://internetpoetics.neocities.org/search-image-tagger/) and [CSV Text Explorer](https://internetpoetics.neocities.org/csv-text-explorer/).
 
-## Reading order
-
-The 22 pages are curated around connected everyday situations and an increasing delegation of speech, choices and identity. The order is an artistic construction: entries grouped together do not necessarily belong to the same real conversation. Original WildChat records, source-inspired reconstructions and fictional scenes remain distinct in the project data. The latest sequence and newly authored fictional scenes are in `narrative.js`.
+Project concept and direction by the student; coding and editing assistance from Gemini and OpenAI Codex.

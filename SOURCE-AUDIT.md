@@ -1,0 +1,9 @@
+# Source and translation audit
+
+The winter study-room edition (`index.html` and `authorization.html`) uses `verified.js`. Its 110 selections comprise 107 user turns from WildChat-1M and three prompt excerpts from two TechRadar articles and a court opinion. Every displayed prompt title and its source link point to the relevant record or publication. English or Chinese translations are marked as translations; shortened publication quotations are marked as excerpts.
+
+On 9 December 2026, each of the 107 dataset prompts was checked against user turns in its linked Dataset Viewer row. One previously stored prompt no longer matched row 14431, so the displayed selection was replaced by a real user turn currently in that row. All three publication excerpts were checked against their respective accessible source pages. `verified-selection.csv` lists the current original text, translations and links. These checks establish that the prompt occurs in the cited source, not that everything an AI model said is factually correct or that a user's described circumstances can be independently confirmed. Rows can change if the upstream dataset is updated; reassess the links if that happens.
+
+The chapter notes, clock, imagined autonomy meter, takeover lines, and second-pass voices are creative additions. The latter are marked as fictional in the interface; they are not historical chatbot responses and the chapter arrangement does not imply that all prompts came from the same person. The earlier `awakened.js` is retained as historical material but is not loaded by the corrected edition.
+
+The separately preserved `v1.html` and `/v1/` are historical editions and continue to use their original files, including material that was reconstructed or invented in the early version. They have not been silently altered; they should not be treated as audited sources. The separate `the-next-word` repository is also not changed by this audit.

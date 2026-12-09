@@ -39,7 +39,7 @@
   const coffeeState = {
     filled: true,
     recipeEn: 'House Drip Coffee',
-    recipeZh: '手冲黑咖啡',
+    recipeZh: '招牌滴滤咖啡',
     liquidColor: '#422214',
     milkLayer: false,
     syrupLayer: false
@@ -73,7 +73,7 @@
     { id: 3, roman: 'III',  shelf: 'L', row: 2, u: 0.18, w: 8, h: 25, color: '#394d66', shade: '#28374a', band: '#e4c785', titleEn: 'Volume III · Quiet Replies',     titleZh: '第三册 · 代回的话' },
     { id: 4, roman: 'IV',   shelf: 'L', row: 2, u: 0.44, w: 7, h: 23, color: '#8f6334', shade: '#6e4a24', band: '#efd492', titleEn: 'Volume IV · Unsent Drafts',      titleZh: '第四册 · 未寄出的草稿' },
     { id: 5, roman: 'V',    shelf: 'R', row: 0, u: 0.20, w: 8, h: 24, color: '#5e3d56', shade: '#452b3f', band: '#e6c888', titleEn: 'Volume V · Night Confessions',   titleZh: '第五册 · 深夜告解' },
-    { id: 6, roman: 'VI',   shelf: 'R', row: 1, u: 0.16, w: 8, h: 25, color: '#994933', shade: '#753523', band: '#f0d492', titleEn: 'Volume VI · Shared Secrets',     titleZh: '第六册 · 隐秘判词' },
+    { id: 6, roman: 'VI',   shelf: 'R', row: 1, u: 0.16, w: 8, h: 25, color: '#994933', shade: '#753523', band: '#f0d492', titleEn: 'Volume VI · Shared Secrets',     titleZh: '第六册 · 共享的秘密' },
     { id: 7, roman: 'VII',  shelf: 'R', row: 1, u: 0.72, w: 8, h: 24, color: '#315963', shade: '#224047', band: '#dfc07c', titleEn: 'Volume VII · Proxy Signatures',  titleZh: '第七册 · 代签之名' },
     { id: 8, roman: 'VIII', shelf: 'R', row: 2, u: 0.28, w: 8, h: 25, color: '#614030', shade: '#472d21', band: '#ebd08c', titleEn: 'Volume VIII · Familiar Voices', titleZh: '第八册 · 熟悉的声音' }
   ];

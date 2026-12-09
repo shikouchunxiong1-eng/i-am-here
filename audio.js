@@ -23,7 +23,7 @@
       ]
     },
     {
-      en: '02 · Snowy Windowpane',
+      en: '02 · Snowy Window & Warm Light',
       zh: '02 · 雪窗与暖灯',
       tempoMs: 2500,
       chords: [
@@ -34,7 +34,7 @@
       ]
     },
     {
-      en: '03 · Warm Espresso Steam',
+      en: '03 · Espresso & Cat Purrs',
       zh: '03 · 热浓缩与猫鼾',
       tempoMs: 2050,
       chords: [
