@@ -1,11 +1,129 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#252e38"><title>THE NEXT WORD</title><link rel="stylesheet" href="authorization.css?v=nextword1"><script defer src="corpus.js?v=expanded110"></script><script defer src="datastream.js?v=face1"></script><script defer src="authorization.js?v=nextword1"></script></head>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1e1615">
+  <title>THE NEXT WORD ／ 下一句话</title>
+  <link rel="stylesheet" href="authorization.css?v=chill3">
+  <script defer src="corpus.js?v=expanded110"></script>
+  <script defer src="narrative.js?v=1"></script>
+  <script defer src="proofreading.js?v=1"></script>
+  <script defer src="awakened.js?v=chill2"></script>
+  <script defer src="audio.js?v=chill2"></script>
+  <script defer src="study.js?v=chill2"></script>
+  <script defer src="authorization.js?v=chill2"></script>
+</head>
 <body>
-<div id="paper"><header class="toolbar"><span class="brand">THE NEXT WORD <span>／下一句话</span></span><button id="language" class="language" type="button" aria-label="Switch language">中文</button></header>
-<main class="reader"><div class="book" id="book">
-<div class="left-page" aria-hidden="true"><canvas class="data-face"></canvas></div>
-<div class="page-stack"><article class="sheet" id="sheet"><header class="page-header"><span id="pageSection"></span><span id="pageNumber"></span></header><canvas class="data-face mobile-face" aria-hidden="true"></canvas><div id="pageBody" class="page-body"></div><footer class="page-footer"><span>THE NEXT WORD</span><span id="footNumber"></span></footer></article></div>
-<button id="previous" class="turn-area previous" type="button" aria-label="上一頁"><span>‹</span></button><button id="next" class="turn-area next" type="button" aria-label="下一頁"><span>›</span></button>
-</div><p class="navigation" id="navigation"></p></main></div>
-<dialog id="evidence"></dialog>
-</body></html>
+  <canvas id="studyCanvas"></canvas>
+
+  <div id="paper">
+    <header class="toolbar">
+      <div class="brand-left">
+        <span class="brand">THE NEXT WORD <span>／下一句话</span></span>
+        <button id="drawBookBtn" class="shelf-return-btn" type="button"></button>
+        <button id="returnShelfBtn" class="shelf-return-btn" type="button" hidden></button>
+        <span id="roomHint" class="room-hint"></span>
+      </div>
+      <button id="language" class="language" type="button" aria-label="Switch language">中文</button>
+    </header>
+
+    <main class="reader" id="readerOverlay" hidden>
+      <div class="book" id="book">
+        <aside class="left-page" id="leftPage"></aside>
+        <div class="page-stack">
+          <article class="sheet" id="sheet">
+            <header class="page-header"><span id="pageSection"></span><span id="pageNumber"></span></header>
+            <div id="pageBody" class="page-body"></div>
+            <footer class="page-footer"><span id="footBrand">THE NEXT WORD</span><span id="footNumber"></span></footer>
+          </article>
+        </div>
+        <button id="previous" class="turn-area previous" type="button" aria-label="Previous page"><span>‹</span></button>
+        <button id="next" class="turn-area next" type="button" aria-label="Next page"><span>›</span></button>
+      </div>
+      <p class="navigation" id="navigation"></p>
+    </main>
+
+    <footer class="music-bar" id="musicBar">
+      <span class="music-note">♪</span>
+      <span id="trackTitle" class="track-title">01 · Midnight Study Desk</span>
+      <div class="music-controls">
+        <button id="prevTrackBtn" type="button" aria-label="Previous track">⏮</button>
+        <button id="playTrackBtn" type="button" aria-label="Play or pause music">▶</button>
+        <button id="nextTrackBtn" type="button" aria-label="Next track">⏭</button>
+      </div>
+      <button id="rainToggleBtn" class="rain-btn" type="button">🌧 Rain</button>
+    </footer>
+  </div>
+
+  <!-- Interactive Espresso Coffee Maker Nook (modeled after Chill Pulse coffee station) -->
+  <dialog id="coffeeModal" class="coffee-modal" aria-labelledby="coffeeTitle">
+    <div class="coffee-nook">
+      <header class="coffee-head">
+        <span id="coffeeTitle">COFFEE CORNER</span>
+        <button id="closeCoffeeBtn" class="coffee-close" type="button" aria-label="Close">×</button>
+      </header>
+
+      <!-- Upper Wooden Ingredient Shelf: Milk, Coffee Beans, Maple/Caramel Syrup -->
+      <div class="ingredient-shelf">
+        <div class="shelf-plank top"></div>
+        <div class="shelf-pillars">
+          <button type="button" class="ing-item" id="ingMilk" data-ing="milk">
+            <svg viewBox="0 0 64 96" aria-hidden="true">
+              <rect x="23" y="8" width="18" height="8" rx="2" fill="#23374d" stroke="#181210" stroke-width="2.5"/>
+              <path d="M24 16 L24 25 L15 34 L15 86 Q15 90 19 90 L45 90 Q49 90 49 86 L49 34 L40 25 L40 16 Z" fill="#f3eadb" stroke="#181210" stroke-width="2.5"/>
+              <rect x="17" y="48" width="30" height="39" fill="#fffaf0"/>
+              <rect x="18" y="28" width="6" height="54" fill="rgba(255,255,255,0.45)"/>
+            </svg>
+            <span class="ing-label" id="lblMilk">Milk</span>
+          </button>
+
+          <button type="button" class="ing-item active" id="ingBeans" data-ing="beans">
+            <svg viewBox="0 0 80 96" aria-hidden="true">
+              <path d="M20 14 L60 14 L62 28 L68 42 L66 88 L14 88 L12 42 L18 28 Z" fill="#b48a54" stroke="#181210" stroke-width="2.5"/>
+              <path d="M60 14 L68 42 L66 88 L54 88 L56 40 Z" fill="#6b502d"/>
+              <rect x="24" y="48" width="28" height="22" rx="2" fill="#dfd2b5"/>
+              <ellipse cx="38" cy="59" rx="9" ry="5.5" fill="#6e4427"/>
+              <line x1="30" y1="59" x2="46" y2="59" stroke="#3b2212" stroke-width="2"/>
+            </svg>
+            <span class="ing-label" id="lblBeans">Beans</span>
+          </button>
+
+          <button type="button" class="ing-item" id="ingSyrup" data-ing="syrup">
+            <svg viewBox="0 0 68 96" aria-hidden="true">
+              <rect x="26" y="14" width="16" height="7" rx="2" fill="#1e1815"/>
+              <path d="M28 21 L28 28 Q14 32 14 48 L14 84 Q14 90 20 90 L48 90 Q54 90 54 84 L54 48 Q54 32 40 28 L40 21 Z" fill="#d97a1e" stroke="#181210" stroke-width="2.5"/>
+              <rect x="23" y="48" width="22" height="24" rx="3" fill="#efe4ce"/>
+              <path d="M34 53 C30 59 28 62 31 67 C34 70 38 69 39 65 C40 60 36 58 34 53 Z" fill="#d1541b"/>
+            </svg>
+            <span class="ing-label" id="lblSyrup">Syrup</span>
+          </button>
+        </div>
+        <div class="shelf-plank bottom"></div>
+      </div>
+
+      <!-- Blue-Steel Retro Espresso Machine below the shelf -->
+      <div class="espresso-machine">
+        <div class="machine-top">
+          <div class="machine-panels"><i></i><i></i><i></i></div>
+          <div class="machine-controls">
+            <span class="dial"></span>
+            <span class="pilot-led" id="brewLed"></span>
+            <button type="button" id="brewActionBtn" class="brew-btn">BREW</button>
+          </div>
+        </div>
+        <div class="machine-bay">
+          <div class="group-head"></div>
+          <div class="pour-streams" id="pourStreams" hidden><i></i><i></i></div>
+          <div class="machine-cup">
+            <div class="cup-fill" id="modalCupFill"></div>
+          </div>
+        </div>
+        <div class="machine-tray"></div>
+      </div>
+
+      <p class="coffee-status" id="coffeeStatus"></p>
+    </div>
+  </dialog>
+</body>
+</html>
