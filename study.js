@@ -1701,15 +1701,15 @@
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(pxCanvas, ox, oy, drawW, drawH);
 
-    // 7b. Crisp High-DPI Foil Title on the Closed Desk Introduction Book (never blurry!)
+    // 7b. Crisp High-DPI Foil Title on the Closed Desk Introduction Book (bold, large, never blurry!)
     {
       const { x: nx, y: ny, w, h } = L.notebook;
       const topShiftX = 14;
       const spineW = w - topShiftX;
       const tiltY = 7;
       const coverH = h - tiltY - 4;
-      const fontPx = Math.max(9, Math.round(4.6 * pixelScale));
-      const lineStep = Math.round(fontPx * 1.08);
+      const fontPx = Math.max(12, Math.round(6.6 * pixelScale));
+      const lineStep = Math.round(fontPx * 1.02);
       ctx.save();
       ctx.transform(
         1,
@@ -1719,12 +1719,17 @@
         ox + nx * pixelScale,
         oy + (ny + tiltY) * pixelScale
       );
-      ctx.fillStyle = '#f7e9c4';
-      ctx.font = `700 ${fontPx}px "IBM Plex Mono", Georgia, serif`;
+      ctx.font = `900 ${fontPx}px Georgia, "Times New Roman", serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const cxCover = (spineW * 0.5 + 1.5) * pixelScale;
       const cyCover = (coverH * 0.5) * pixelScale;
+      // Subtle dark deboss shadow for weighty foil contrast
+      ctx.fillStyle = 'rgba(26, 20, 18, 0.55)';
+      ctx.fillText('Intro-', cxCover + 1, cyCover - lineStep * 0.52 + 1);
+      ctx.fillText('duction', cxCover + 1, cyCover + lineStep * 0.52 + 1);
+      // Bright warm gold-cream foil lettering
+      ctx.fillStyle = '#faecc8';
       ctx.fillText('Intro-', cxCover, cyCover - lineStep * 0.52);
       ctx.fillText('duction', cxCover, cyCover + lineStep * 0.52);
       ctx.restore();
