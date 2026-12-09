@@ -1558,43 +1558,10 @@
     // Back board & creamy page block (fore-edge + bottom edge)
     face([[0, tiltY + 3], [spineW, 3], [w, h - 4], [topShiftX, h]], cover.shade, bindingInk);
     face([[topShiftX, h - 4], [w - 1, h - tiltY - 4], [w - 1, h - tiltY - 1], [topShiftX, h - 1]], pageEdge);
-    // Front cloth cover
+    // Front cloth cover (title is rendered at crisp screen resolution in Step 8 so it is never blurry!)
     face([[0, tiltY], [spineW, 0], [w, h - tiltY - 4], [topShiftX, h - 4]], cover.color, rim);
     pxLine(nx + 1, ny + tiltY, nx + spineW - 1, ny, cover.light);
     pxLine(nx + 3, ny + tiltY + 1, nx + topShiftX + 3, ny + h - 5, cover.shade);
-
-    // Crisp 3x5 pixel-art bitmap glyphs (zero font anti-aliasing blur!)
-    const GLYPHS_3X5 = {
-      I: ['111', '010', '010', '010', '111'],
-      N: ['101', '111', '111', '101', '101'],
-      T: ['111', '010', '010', '010', '010'],
-      R: ['110', '101', '110', '101', '101'],
-      O: ['111', '101', '101', '101', '111'],
-      D: ['110', '101', '101', '101', '110'],
-      U: ['101', '101', '101', '101', '111'],
-      C: ['111', '100', '100', '100', '111'],
-      '-': ['000', '000', '111', '000', '000']
-    };
-    function drawPixelTextLine(str, startU, startV, color) {
-      pctx.fillStyle = color;
-      for (let ci = 0; ci < str.length; ci++) {
-        const g = GLYPHS_3X5[str[ci]];
-        if (!g) continue;
-        for (let r = 0; r < 5; r++) {
-          for (let c = 0; c < 3; c++) {
-            if (g[r][c] === '1') {
-              const u = startU + ci * 4 + c;
-              const v = startV + r;
-              const sx = nx + u + (v / coverH) * topShiftX;
-              const sy = ny + tiltY + v - (u / spineW) * tiltY;
-              dot(sx, sy, color);
-            }
-          }
-        }
-      }
-    }
-    drawPixelTextLine('INTRO-', Math.round((spineW - 23) * 0.5) + 2, 4, '#f5e6bf');
-    drawPixelTextLine('DUCTION', Math.round((spineW - 27) * 0.5) + 2, 11, '#f5e6bf');
 
     // One sharpened pencil rests beside the book
     pxLine(nx + w + 3, ny + h - 10, nx + w + 16, ny + h - 4, '#d19a55', 2);
@@ -1733,6 +1700,35 @@
     ctx.fillRect(0, 0, vw, vh);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(pxCanvas, ox, oy, drawW, drawH);
+
+    // 7b. Crisp High-DPI Foil Title on the Closed Desk Introduction Book (never blurry!)
+    {
+      const { x: nx, y: ny, w, h } = L.notebook;
+      const topShiftX = 14;
+      const spineW = w - topShiftX;
+      const tiltY = 7;
+      const coverH = h - tiltY - 4;
+      const fontPx = Math.max(9, Math.round(4.6 * pixelScale));
+      const lineStep = Math.round(fontPx * 1.08);
+      ctx.save();
+      ctx.transform(
+        1,
+        -tiltY / spineW,
+        topShiftX / coverH,
+        1,
+        ox + nx * pixelScale,
+        oy + (ny + tiltY) * pixelScale
+      );
+      ctx.fillStyle = '#f7e9c4';
+      ctx.font = `700 ${fontPx}px "IBM Plex Mono", Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const cxCover = (spineW * 0.5 + 1.5) * pixelScale;
+      const cyCover = (coverH * 0.5) * pixelScale;
+      ctx.fillText('Intro-', cxCover, cyCover - lineStep * 0.52);
+      ctx.fillText('duction', cxCover, cyCover + lineStep * 0.52);
+      ctx.restore();
+    }
 
     // 8. Crisp Screen-Space UI Overlays (Subtle Shelf Badges, Floating Reactions & Hover Tooltip)
     // Floating feedback hints
