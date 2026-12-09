@@ -385,7 +385,6 @@ function updateMusicBarUI() {
 
 function renderDeskGuide() {
   deskGuideButton.hidden = isBookOpen;
-  select('deskGuideLabel').textContent = t('Introduction', '作品导读');
   deskGuideButton.setAttribute('aria-label', t('Open the introduction on the desk', '打开桌上的作品导读'));
   select('guideKind').textContent = t('Introduction', '作品导读');
   select('guideTitle').textContent = t('The Next Word', '下一句话');

@@ -125,7 +125,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #f0c978; outline-offs
   border-color: #ffffff;
 }
 
-/* A small printed tab belongs to the open notebook, including on touch screens. */
+/* Transparent native hit area over the canvas cover, including for keyboard users. */
 .desk-guide-button {
   position: fixed;
   z-index: 1;
@@ -134,22 +134,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #f0c978; outline-offs
   min-height: 36px;
   border: 0;
   background: transparent;
-  color: #412f28;
 }
-.guide-tab {
-  position: absolute;
-  top: 91%;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 4px 9px;
-  white-space: nowrap;
-  background: #efe3c9;
-  border-left: 4px solid #945849;
-  box-shadow: 1px 2px 0 #563d32;
-  font: 600 12px/1.25 "IBM Plex Mono", ui-monospace, monospace;
-}
-.desk-guide-button:is(:hover, :focus-visible) .guide-tab { background: #fff2d5; }
-
 .desk-guide {
   color: var(--binding-ink);
   width: min(790px, calc(100vw - 34px));
@@ -157,7 +142,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #f0c978; outline-offs
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 4px solid #945849;
+  border: 4px solid #526775;
   outline: 2px solid var(--binding-ink);
   box-shadow: 3px 5px #af9476, 6px 8px var(--binding-ink);
   background: var(--paper);
@@ -180,7 +165,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #f0c978; outline-offs
   margin: 0;
   color: #69463d;
 }
-.guide-running { border-top: 3px solid #945849; padding-top: 8px; }
+.guide-running { border-top: 3px solid #526775; padding-top: 8px; }
 .guide-flyleaf h1:focus, #pageSection:focus { outline: none; }
 .guide-flyleaf h1 {
   margin: 16px 0 4px;
@@ -206,7 +191,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #f0c978; outline-offs
   line-height: 1.5;
 }
 .guide-credit a { color: inherit; text-underline-offset: .15em; }
-@media (max-height: 460px) { .guide-tab { top: auto; bottom: 92%; } }
 .guide-instructions {
   background: var(--paper);
   box-shadow: inset 3px 0 #c7b598, inset 7px 0 #e2d3b6;

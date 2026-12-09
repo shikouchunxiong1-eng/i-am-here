@@ -4,7 +4,7 @@
    3D rectangular glass aquarium with goldfish & feeding, cream ceramic coffee mug -> Espresso Machine modal,
    4-pane frosted winter window with streetlamp, snowy cottages & falling snow, fairy-lit bookshelves
    (every book clickable for a fresh random escalating 22-page draw), arch-top analog clock (20:00 -> 04:00 + rewind),
-   shelf radio player, and open desk notebook. */
+   shelf radio player, and a closed introduction on the desk. */
 (() => {
   const canvas = document.getElementById('studyCanvas');
   if (!canvas) return;
@@ -252,13 +252,13 @@
     const tankH = 56;
     const tankY = deskY - 24;
 
-    // Brass lamp behind mug & left of cat
+    // Brass lamp left of the cat
     const lampX = tankX + tankW + Math.round(lerp(14, 22, tWide));
     const lampY = deskY + 8;
 
-    // Cream ceramic coffee mug on coaster (in front-right of lamp, front-left of cat pillow)
-    const mugX = lampX + Math.round(lerp(4, 12, tWide));
-    const mugY = deskY + 18;
+    // Reserve the far-right corner for the cup, handle, saucer and steam.
+    const mugX = pw - Math.round(lerp(40, 53, tWide));
+    const mugY = deskY + 14;
 
     // Center sleeping orange tabby cat on plaid pillow
     const catX = Math.round(pw * 0.515);
@@ -268,9 +268,9 @@
     const clockX = catX + Math.round(lerp(56, 70, tWide));
     const clockY = deskY - 12;
 
-    // Open notebook & pencils on right foreground desk
-    const noteX = catX + Math.round(lerp(28, 38, tWide));
-    const noteY = deskY + 26;
+    // The closed guide sits in front of the clock, between the cat and the cup.
+    const noteX = catX + Math.round(lerp(18, 28, tWide));
+    const noteY = deskY + 27;
 
     // Vintage pixel radio/music player on Right Bookcase shelf Row 3 (yOff + 171)
     const radioX = pw - caseW + 12;
@@ -284,7 +284,7 @@
       mug: { x: mugX, y: mugY, w: 20, h: 20 },
       cat: { cx: catX, cy: catY },
       clock: { x: clockX, y: clockY, w: 22, h: 26 },
-      notebook: { x: noteX, y: noteY, w: 54, h: 24 },
+      notebook: { x: noteX, y: noteY, w: 84, h: 27 },
       radio: { x: radioX, y: radioY, w: 28, h: 17 }
     };
   }
@@ -1541,35 +1541,34 @@
     pxLine(fx, fy, fx + Math.cos(minAngle) * 5.2, fy + Math.sin(minAngle) * 5.2, isRewinding ? '#c94f38' : '#4f3226', 1);
     dot(fx, fy, '#2b1913');
 
-    // --- B. Open Study Notebook, Loose Sheets, Pencils, Pen & Eraser on Right Foreground Desk ---
-    const { x: nx, y: ny } = L.notebook;
-    const rim = guideButton.matches(':hover, :focus-visible') ? '#e6bd84' : bindingInk;
-    const leaf = (points, fill, line) =>
-      pxPoly(points.map(([x, y]) => [nx + x, ny + y]), fill, line);
+    // Closed cloth guide: cover, fore-edge, spine hinge and foil title.
+    const { x: nx, y: ny, w, h } = L.notebook;
+    const rim = guideButton.matches(':hover, :focus-visible') ? '#c8bd9d' : bindingInk;
+    const cover = cloth[2];
+    const face = (points, fill, outline) =>
+      pxPoly(points.map(([x, y]) => [nx + x, ny + y]), fill, outline);
 
-    leaf([[0, 10], [30, 2], [56, 12], [24, 24]], '#684333');
-    leaf([[-2, 8], [30, 0], [55, 10], [23, 22]], cloth[0].color, rim);
-    leaf([[0, 8], [14, 3], [24, 4], [30, 1], [40, 0], [53, 9],
-      [36, 14], [24, 20]], pageEdge, '#ab9475');
-    leaf([[0, 7], [13, 2], [23, 3], [35, 14], [25, 14], [15, 17]], pageCream);
-    leaf([[23, 3], [29, 0], [39, -2], [52, 8], [44, 10], [35, 14]], '#e2d2b0');
-    pxLine(nx + 23, ny + 3, nx + 35, ny + 14, '#b6a080');
-    // Cloth bookmark tucked into the right leaf.
-    leaf([[34, 8], [36, 7], [44, 12], [44, 15], [41, 14]], cloth[0].color);
-    pxLine(nx + 12, ny + 6, nx + 19, ny + 4, '#80634e');
-    pxLine(nx + 12, ny + 9, nx + 21, ny + 6, '#b49c7d');
-    pxLine(nx + 15, ny + 11, nx + 24, ny + 8, '#b49c7d');
-    pxLine(nx + 29, ny + 4, nx + 37, ny + 2, '#b49c7d');
-    pxLine(nx + 31, ny + 6, nx + 37, ny + 4, '#b49c7d');
+    face([[0, 9], [w - 8, 3], [w + 2, h - 4], [10, h + 2]], 'rgba(53, 32, 26, .42)');
+    face([[0, 7], [w - 9, 1], [w, h - 6], [9, h]], cover.shade, bindingInk);
+    face([[8, h - 5], [w - 1, h - 11], [w - 1, h - 7], [9, h - 1]], pageEdge);
+    face([[0, 6], [w - 9, 0], [w, h - 11], [9, h - 5]], cover.color, rim);
+    pxLine(nx + 1, ny + 6, nx + w - 10, ny, cover.light);
+    pxLine(nx + 4, ny + 7, nx + 12, ny + h - 6, cover.shade);
 
-    // Little white pixel eraser, yellow pencil, blue pencil & dark pen beside notebook (1:1 from reference!)
-    if (nx + 68 < pw - 4) {
-      px(nx + 46, ny - 9, 6, 4, '#dfd8cc'); // eraser
-      pxLine(nx + 48, ny - 2, nx + 66, ny + 3, '#d99e48', 2); // yellow pencil
-      dot(nx + 67, ny + 3, '#e87c7c');
-      pxLine(nx + 45, ny + 2, nx + 60, ny + 7, '#4e6c8a', 2);  // blue pencil
-      pxLine(nx + 54, ny + 17, nx + 66, ny + 9, '#2e343d', 2); // dark fountain pen
-    }
+    // Print in the same plane and low-resolution buffer as the cloth.
+    pctx.save();
+    pctx.transform(1, -6 / (w - 9), 9 / (h - 11), 1, nx, ny + 6);
+    pctx.fillStyle = '#f5e6bf';
+    pctx.font = 'bold 12px Georgia, serif';
+    pctx.textAlign = 'center';
+    pctx.textBaseline = 'middle';
+    pctx.fillText('Introduction', (w - 9) / 2 + 2, (h - 11) / 2, w - 19);
+    pctx.restore();
+
+    // One sharpened pencil rests in the gap behind the book.
+    pxLine(nx + 51, ny - 6, nx + 73, ny - 2, '#d19a55', 2);
+    pxLine(nx + 49, ny - 6, nx + 51, ny - 6, '#ead0a5');
+    dot(nx + 48, ny - 6, bindingInk);
   }
 
   // Far-left Potted Ficus Plant beside the Aquarium (matching reference bottom-left!)
