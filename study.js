@@ -272,9 +272,10 @@
     const noteX = catX + Math.round(lerp(56, 76, tWide));
     const noteY = deskY + 16;
 
-    // Vintage pixel radio/music player on Right Bookcase shelf Row 3 (yOff + 171)
-    const radioX = pw - caseW + 8;
-    const radioY = yOff + 131;
+    // A full-sized gramophone occupies the bottom right shelf.
+    const radioW = Math.min(76, caseW - 16);
+    const radioX = pw - caseW + Math.round((caseW - radioW) / 2);
+    const radioY = yOff + 128;
 
     return {
       tWide, caseW, deskY,
@@ -285,7 +286,7 @@
       cat: { cx: catX, cy: catY },
       clock: { x: clockX, y: clockY, w: 22, h: 26 },
       notebook: { x: noteX, y: noteY, w: 38, h: 39 },
-      radio: { x: radioX, y: radioY, w: 33, h: 40 }
+      radio: { x: radioX, y: radioY, w: radioW, h: 43 }
     };
   }
 
@@ -342,7 +343,7 @@
       if (side === 'L' && rowIdx === 3 && x < 24) return true; // kraft box with mini cat figurine
       if (side === 'R' && rowIdx === 1 && x > pw - caseW + 30 && x < pw - caseW + 52) return true; // white succulent pot
       if (side === 'R' && rowIdx === 2 && x > pw - 28) return true; // glass apothecary jar
-      if (side === 'R' && rowIdx === 3) return true; // radio player + horizontal book stack + plant + frame
+      if (side === 'R' && rowIdx === 3) return true; // Gramophone fills this shelf.
       return false;
     }
 
@@ -353,7 +354,7 @@
         const xEnd = side === 'L' ? (caseW - 6) : (pw - 6);
         const rowFeat = featured.filter(f => f.shelf === side && f.row === rowIdx);
 
-        // Add horizontal stacked books on Left Row 2 & Right Row 3 (just like the reference image!)
+        // Add horizontal stacked books on Left Row 2.
         if (side === 'L' && rowIdx === 2) {
           const stackW = Math.min(28, xEnd - 4 - (xStart + 38));
           if (stackW >= 18) {
@@ -366,17 +367,6 @@
                 ...cloth[0]
               });
             }
-          }
-        }
-        if (side === 'R' && rowIdx === 3) {
-          const sx = xStart + 36;
-          const stackW = 24;
-          if (sx + stackW < xEnd - 22) {
-            addExtraBook({
-              stacked: true, shelf: side, row: rowIdx,
-              x: sx, y: yb - 15, w: stackW, h: 15,
-              ...cloth[2]
-            });
           }
         }
 
@@ -1010,46 +1000,62 @@
     px(jarX + 1, rr2 - 6, 7, 5, '#7d4d38');
     px(jarX + 2, rr2 - 13, 5, 2, '#9e6b49');
 
-    // Right Row 3: Vintage Pixel Shelf Radio Player (clickable!) + small framed picture
-    const rr3 = yOff + shelfRowsY[3];
+    // Bottom right shelf: flower-horn gramophone with a mahogany cabinet.
     const { radio } = L;
     const playing = window.studyAudio && window.studyAudio.isPlaying();
     const radioHover = !bookOpen && hoveredHit && hoveredHit.id === 'player';
-    // Ornate wooden cabinet, turntable and flared brass horn.
-    const x = radio.x, y = radio.y;
-    const gold = radioHover ? '#ffe5a3' : '#d8ab69';
-    // Curved horn neck and elbow behind the record.
-    pxLine(x + 21, y + 32, x + 21, y + 21, '#3c281f', 3);
-    pxLine(x + 21, y + 32, x + 21, y + 21, '#b9894e');
-    pxLine(x + 21, y + 21, x + 15, y + 16, '#3c281f', 3);
-    pxLine(x + 21, y + 21, x + 15, y + 16, gold);
-    // Broad bell with a shaded, oval opening.
-    pxPoly([[15+x,16+y],[11+x,16+y],[7+x,13+y],[4+x,9+y],
-      [2+x,4+y],[14+x,2+y],[17+x,7+y],[18+x,12+y]], '#ad783e', '#513520');
-    pxPoly([[x+4,y+7],[x+7,y+12],[x+12,y+15],[x+15,y+15],
-      [x+11,y+10],[x+9,y+4]], '#e4b870');
-    pxOval(x + 8, y + 4, 7, 3, '#d8a85f', '#5a3a22');
-    pxOval(x + 8, y + 4, 4, 1, '#7b4e29');
-    pxLine(x + 3, y + 3, x + 10, y + 1, '#ffe0a0');
-    // Record, stylus and stepped mahogany cabinet.
-    px(x + 3, y + 29, 26, 2, '#34211b');
-    pxOval(x + 15, y + 29, 10, 3, '#262324', '#171516');
-    pxOval(x + 15, y + 29, 3, 1, '#d1a063');
-    if (playing) dot(x + 11 + Math.floor(time * 3) % 7, y + 28, '#cfc4ad');
-    pxLine(x + 22, y + 24, x + (playing ? 17 : 23), y + 28, gold);
-    px(x + 1, y + 31, 30, 2, '#38241b');
-    px(x + 2, y + 33, 28, 6, radioHover ? '#a77856' : '#7a4b35');
-    px(x + 3, y + 34, 26, 1, '#bc8b60');
-    px(x + 4, y + 37, 24, 1, '#4b3022');
-    px(x + 11, y + 35, 10, 1, '#d5a45e');
-    px(x + 3, y + 39, 3, 1, '#3a251c');
-    px(x + 27, y + 39, 3, 1, '#3a251c');
-    // Tiny framed picture on far right of Row 3
-    if (pw - 22 > radio.x + radio.w + 26) {
-      px(pw - 21, rr3 - 15, 13, 15, '#6b4432');
-      px(pw - 19, rr3 - 13, 9, 11, '#cad6c9');
-      px(pw - 18, rr3 - 8, 7, 5, '#789668');
+    const x = radio.x, y = radio.y, width = radio.w;
+    const gold = radioHover ? '#ffe5a3' : '#dfbb81';
+    const hornX = x + Math.round(width * 0.34);
+    const hornY = y + 11;
+    const throatX = hornX + 6, throatY = y + 22;
+
+    // Curved brass neck sweeps into the back of the horn.
+    pxLine(throatX + 1, throatY - 1, x + width - 18, y + 25, '#332017', 4);
+    pxLine(x + width - 18, y + 25, x + width - 15, y + 31, '#332017', 4);
+    pxLine(throatX + 1, throatY - 1, x + width - 18, y + 25, '#b58a55', 2);
+    pxLine(x + width - 18, y + 25, x + width - 15, y + 31, '#dfbb81', 2);
+    // Scalloped bell forms a flower with radial facets facing the viewer.
+    for (const [dx, dy, rx, ry] of [
+      [-12, 1, 6, 5], [-10, -5, 6, 5], [-5, -9, 6, 5],
+      [2, -10, 6, 5], [8, -7, 6, 5], [11, -2, 6, 5],
+      [10, 4, 6, 5], [5, 8, 6, 4], [-2, 9, 6, 4], [-9, 7, 6, 4]
+    ]) {
+      pxOval(hornX + dx, hornY + dy, rx, ry, '#ad895e', '#483326');
+      pxOval(hornX + dx, hornY + dy - 1, rx - 1, ry - 1, '#d8bb86');
     }
+    pxOval(hornX, hornY, 12, 9, '#c9a772', '#a48155');
+    // Fine seams converge on the dark throat.
+    for (const [dx, dy] of [[-16, 0], [-13, -6], [-7, -11], [0, -12],
+      [8, -10], [14, -5], [15, 1], [11, 7], [4, 10], [-6, 10], [-13, 7]]) {
+      pxLine(hornX + dx, hornY + dy, throatX, throatY - 3, '#9c784f');
+    }
+    pxOval(throatX, throatY - 3, 4, 3, '#634a30', '#8e6c42');
+    pxOval(throatX + 1, throatY - 2, 2, 2, '#38291e');
+    pxLine(hornX - 12, hornY - 5, hornX - 8, hornY - 9, '#f4ddb0');
+
+    // Spinning record sits above a broad polished cabinet with corner pillars.
+    const left = x + 3, boxW = width - 6;
+    px(left, y + 27, boxW, 2, '#30211c');
+    px(left + 2, y + 26, boxW - 4, 1, '#c3986a');
+    pxOval(left + Math.floor(boxW * 0.5), y + 26, Math.floor(boxW * .28), 2, '#222020');
+    pxOval(left + Math.floor(boxW * 0.5), y + 26, 4, 1, '#b48b63');
+    if (playing) dot(left + Math.floor(boxW * 0.5) + Math.floor(time * 3) % 8, y + 25, '#e4d6ba');
+    px(left + 1, y + 29, boxW - 2, 12, '#45271f');
+    px(left + 4, y + 30, boxW - 8, 10, radioHover ? '#986349' : '#754634');
+    px(left + 5, y + 31, boxW - 10, 1, '#a77454');
+    px(left + 5, y + 39, boxW - 10, 1, '#3a241e');
+    // Bright pillars and inset brass medallion recall the reference's carved case.
+    for (const column of [left + 3, left + boxW - 5]) {
+      px(column, y + 29, 3, 12, '#be986b');
+      px(column + 1, y + 30, 1, 10, '#f0d2a0');
+      px(column - 1, y + 29, 5, 1, '#dec397');
+      px(column - 1, y + 40, 5, 1, '#35231d');
+    }
+    pxOval(left + Math.floor(boxW / 2), y + 35, 7, 4, '#ccac78', '#3d2920');
+    pxOval(left + Math.floor(boxW / 2), y + 35, 4, 2, '#5d4433');
+    px(left - 1, y + 41, boxW + 2, 2, '#38241d');
+    px(left, y + 41, boxW, 1, gold);
 
     // Draw EVERY clickable book (vertical & horizontal stacks) across both bookcases!
     for (const b of shelfBooks) {
