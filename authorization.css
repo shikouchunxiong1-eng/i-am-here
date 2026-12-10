@@ -804,15 +804,7 @@ a.question-title {
 }
 a.question-title:hover { color: var(--rust); }
 
-.source-link {
-  display: inline-block;
-  margin-top: 1.25em;
-  color: var(--rust);
-  font-size: .76rem;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  align-self: flex-start;
-}
+
 
 /* PASS 2: Cold Tractor-Feed Continuous Printout */
 body.mechanical {
@@ -893,11 +885,7 @@ body.mechanical a.question-title {
   text-decoration-style: dashed;
   text-decoration-color: rgba(44, 68, 84, 0.65);
 }
-body.mechanical .source-link {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-size: .71rem;
-  margin-top: .8em;
-}
+
 
 body.mechanical .inner-voice {
   margin: 1.35em 0 0;

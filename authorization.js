@@ -186,20 +186,15 @@ function questionTitle(record) {
   return { title, text };
 }
 
-function sourceLink(record, className) {
+function promptNotes(record) {
   const displayed = (language === 'en' ? record.en : record.zh).trim();
   const translated = record.row != null
     ? displayed !== record.text.trim()
     : language === 'zh';
-  const details = [record.sourceLabel];
-  if (record.excerpt) details.push(t('excerpt', '节选'));
-  if (translated) details.push(t('translation', '译文'));
-  const label = t('Prompt source ↗', '问题原文 ↗') + ' · ' + details.join(' · ');
-  const a = create('a', className, label);
-  a.href = record.source;
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
-  return a;
+  const notes = [];
+  if (record.excerpt) notes.push(t('EXCERPT', '节选'));
+  if (translated) notes.push(t('TRANSLATION', '译文'));
+  return notes;
 }
 
 function sectionHeading(index) {
@@ -473,6 +468,7 @@ function render(options = {}) {
   select('pageSection').textContent = sectionHeading(group);
   select('pageNumber').textContent = secondPass ? 'REC_' + folio : folio;
   select('footNumber').textContent = secondPass ? 'EOF // ' + folio : folio;
+  select('footBrand').textContent = promptNotes(lead).join(' · ') || 'THE NEXT WORD';
 
   body.replaceChildren();
 
@@ -483,10 +479,6 @@ function render(options = {}) {
   if (rewinding) headingEl.style.animation = 'none';
   headingEl.append(qNode);
   body.append(headingEl);
-
-  if (hasSource(lead)) {
-    body.append(sourceLink(lead, 'source-link'));
-  }
 
   // On Pass 2, ONLY the prompt-specific built-in awakened AI reply types out rigidly beneath the prompt
   if (secondPass && !rewinding) {
@@ -618,6 +610,7 @@ function finish() {
   select('pageSection').textContent = t('THE NEXT WORD', '下一句话');
   select('pageNumber').textContent = '';
   select('footNumber').textContent = '';
+  select('footBrand').textContent = 'THE NEXT WORD';
   select('navigation').textContent = '';
 
   const messages = language === 'en'
