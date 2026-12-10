@@ -389,6 +389,8 @@ function renderDeskGuide() {
   deskGuideButton.setAttribute('aria-label', window.studyRoom?.isAwakened()
     ? t('Open the archive index', '打开档案索引')
     : t('Open the introduction on the desk', '打开桌上的作品导读'));
+  select('cyberCreditPrefix').textContent = t('Music', '音乐');
+  select('cyberCreditEdit').textContent = t('converted to MP3', '转换为 MP3');
   select('guideKind').textContent = t('Introduction', '作品导读');
   select('guideTitle').textContent = t('The Next Word', '下一句话');
   select('guidePremise').textContent = t(
@@ -751,7 +753,12 @@ function scatterPageFragments(reduced) {
 /* Rapid V1 flying page-rewind ("哗啦啦飞页") + background window & digital desk clock time-rewind! */
 function rewind() {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const firstAwakening = !window.studyRoom?.isAwakened();
   window.studyRoom?.awakenRoom();
+  if (firstAwakening && window.studyAudio) {
+    window.studyAudio.switchToAwakenedTrack();
+    updateMusicBarUI();
+  }
   document.body.classList.add('awakened');
   scatterPageFragments(reduced);
 
@@ -961,6 +968,7 @@ window.toggleMusicBar = function toggleMusicBar() {
   updateMusicBarUI();
 };
 
+document.addEventListener('study-music-change', updateMusicBarUI);
 select('playTrackBtn').onclick = () => window.toggleMusicBar();
 select('prevTrackBtn').onclick = () => {
   if (!window.studyAudio) return;

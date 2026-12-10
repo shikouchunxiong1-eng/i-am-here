@@ -9,6 +9,9 @@
   let rainNode = null;
   let rainGain = null;
   let masterGain = null;
+  let musicGain = null;
+  let transitionTimer = null;
+  let transitionVersion = 0;
   const recording = new Audio();
   recording.loop = true;
   recording.volume = 0.35;
@@ -66,8 +69,15 @@
       zh: '06 · MusicLM · 环境音乐循环',
       url: 'assets/audio/ambient.mp3',
       source: 'https://commons.wikimedia.org/wiki/File:Hypnotic_ambient_electronic_music_by_MusicLM.mp3'
+    },
+    {
+      en: '07 · Alexi Action · I Am a Robot',
+      zh: '07 · Alexi Action · 我是机器人',
+      url: 'assets/audio/robot-synthwave.mp3',
+      source: 'https://commons.wikimedia.org/wiki/File:Alexi_Action_-_I_Am_a_Robot_(Dark_Synthwave).ogg'
     }
   ];
+  const awakenedTrackIndex = TRACKS.length - 1;
 
   function ensureContext() {
     if (!ctx) {
@@ -77,6 +87,9 @@
       masterGain = ctx.createGain();
       masterGain.gain.value = 0.45;
       masterGain.connect(ctx.destination);
+      musicGain = ctx.createGain();
+      musicGain.gain.value = 1;
+      musicGain.connect(masterGain);
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
@@ -101,7 +114,7 @@
 
       osc.connect(filter);
       filter.connect(g);
-      g.connect(masterGain);
+      g.connect(musicGain);
       osc.start(now + idx * 0.035);
       osc.stop(now + 2.2);
     });
@@ -214,31 +227,115 @@
     osc.stop(now + 0.025);
   }
 
+  function setSynthLevel(level, seconds = 0) {
+    if (!ctx || !musicGain) return;
+    const gain = musicGain.gain;
+    gain.cancelScheduledValues(ctx.currentTime);
+    gain.setValueAtTime(gain.value, ctx.currentTime);
+    if (seconds) gain.linearRampToValueAtTime(level, ctx.currentTime + seconds);
+    else gain.setValueAtTime(level, ctx.currentTime);
+  }
+
+  function cancelMusicTransition() {
+    transitionVersion++;
+    clearTimeout(transitionTimer);
+    recording.volume = 0.35;
+    setSynthLevel(1);
+  }
+
+  function notifyMusicChange() {
+    document.dispatchEvent(new Event('study-music-change'));
+  }
+
+  function fadeRecording(target, duration, version, done) {
+    const started = performance.now();
+    const initial = recording.volume;
+    function step() {
+      if (version !== transitionVersion) return;
+      const progress = Math.min(1, (performance.now() - started) / duration);
+      recording.volume = Math.max(0, Math.min(1, initial + (target - initial) * progress));
+      if (progress < 1) transitionTimer = setTimeout(step, 40);
+      else if (done) done();
+    }
+    step();
+  }
+
+  function startRecording() {
+    recording.src = TRACKS[trackIndex].url;
+    const version = transitionVersion;
+    recording.play().catch(() => {
+      if (version !== transitionVersion) return;
+      playing = false;
+      notifyMusicChange();
+    });
+  }
+
+  function switchToAwakenedTrack() {
+    if (trackIndex === awakenedTrackIndex) return;
+    cancelMusicTransition();
+    const version = transitionVersion;
+    const previousWasRecording = Boolean(TRACKS[trackIndex].url);
+    trackIndex = awakenedTrackIndex;
+    stepIdx = 0;
+    clearTimeout(chordTimer);
+
+    if (!playing) {
+      recording.pause();
+      return;
+    }
+
+    function fadeInNewTrack() {
+      if (version !== transitionVersion || !playing) return;
+      recording.pause();
+      recording.src = TRACKS[awakenedTrackIndex].url;
+      recording.volume = 0;
+      recording.play().then(() => {
+        if (version === transitionVersion && playing) fadeRecording(0.35, 1400, version);
+      }).catch(() => {
+        if (version !== transitionVersion) return;
+        playing = false;
+        recording.volume = 0.35;
+        notifyMusicChange();
+      });
+    }
+
+    if (previousWasRecording) {
+      fadeRecording(0, 800, version, fadeInNewTrack);
+    } else {
+      setSynthLevel(0, 0.8);
+      transitionTimer = setTimeout(fadeInNewTrack, 800);
+    }
+  }
+
   window.studyAudio = {
     togglePlay() {
       ensureContext();
+      cancelMusicTransition();
       playing = !playing;
       clearTimeout(chordTimer);
-      if (!playing) recording.pause();
-      else if (TRACKS[trackIndex].url) {
-        recording.src = TRACKS[trackIndex].url;
-        recording.play().catch(() => { playing = false; });
-      } else scheduleLoop();
+      if (!playing) {
+        recording.pause();
+        setSynthLevel(0, 0.1);
+      } else {
+        setSynthLevel(1);
+        if (TRACKS[trackIndex].url) startRecording();
+        else scheduleLoop();
+      }
       return playing;
     },
     nextTrack(dir = 1) {
+      cancelMusicTransition();
       clearTimeout(chordTimer);
       recording.pause();
       trackIndex = (trackIndex + dir + TRACKS.length) % TRACKS.length;
       stepIdx = 0;
       if (playing) {
-        if (TRACKS[trackIndex].url) {
-          recording.src = TRACKS[trackIndex].url;
-          recording.play().catch(() => { playing = false; });
-        } else scheduleLoop();
+        if (TRACKS[trackIndex].url) startRecording();
+        else scheduleLoop();
       }
       return TRACKS[trackIndex];
     },
+    switchToAwakenedTrack,
     toggleRain() {
       rainOn = !rainOn;
       updateRainAudio();
