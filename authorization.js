@@ -376,7 +376,14 @@ function awakenedReplyForRecord() {
 function updateMusicBarUI() {
   if (!window.studyAudio) return;
   const tr = window.studyAudio.getTrack();
-  select('trackTitle').textContent = t(tr.en, tr.zh);
+  const trackTitle = select('trackTitle');
+  trackTitle.textContent = t(tr.en, tr.zh);
+  if (tr.source) {
+    trackTitle.href = tr.source;
+    trackTitle.hidden = false;
+  } else {
+    trackTitle.removeAttribute('href');
+  }
   select('playTrackBtn').textContent = window.studyAudio.isPlaying() ? '⏸' : '▶';
   const rainBtn = select('rainToggleBtn');
   rainBtn.textContent = t('❄️ Snow Wind', '❄️ 风雪');

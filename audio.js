@@ -9,6 +9,11 @@
   let rainNode = null;
   let rainGain = null;
   let masterGain = null;
+  const recording = new Audio();
+  recording.loop = true;
+  recording.volume = 0.35;
+  const meow = new Audio('assets/audio/meow.wav');
+  meow.volume = 0.62;
 
   const TRACKS = [
     {
@@ -43,6 +48,24 @@
         [174.61, 207.65, 261.63, 311.13], // Fm7
         [207.65, 261.63, 311.13, 392.00]  // Abmaj7
       ]
+    },
+    {
+      en: '04 · Beethoven · Piano Sonata No. 28',
+      zh: '04 · 贝多芬 · 第28号钢琴奏鸣曲',
+      url: 'assets/audio/piano.ogg',
+      source: 'https://commons.wikimedia.org/wiki/File:Beethoven_-_Piano_Sonata_No._28_in_A_Major,_Op._101_-_II._Lebhaft._Marschm%C3%A4%C3%9Fig.ogg'
+    },
+    {
+      en: '05 · Tuxedo Syncopaters · Afghanistan',
+      zh: '05 · Tuxedo Syncopaters · Afghanistan',
+      url: 'assets/audio/jazz.ogg',
+      source: 'https://commons.wikimedia.org/wiki/File:%22Afghanistan%22_performed_by_Tuxedo_Syncopaters_~_Scratchy_INSTRUMENTAL_song_from_1920.ogg'
+    },
+    {
+      en: '06 · MusicLM · Ambient Loop',
+      zh: '06 · MusicLM · 环境音乐循环',
+      url: 'assets/audio/ambient.mp3',
+      source: 'https://commons.wikimedia.org/wiki/File:Hypnotic_ambient_electronic_music_by_MusicLM.mp3'
     }
   ];
 
@@ -149,21 +172,8 @@
   }
 
   function sfxPurr() {
-    if (!ensureContext()) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.linearRampToValueAtTime(195, now + 0.18);
-    osc.frequency.linearRampToValueAtTime(155, now + 0.36);
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.06, now + 0.08);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-    osc.connect(g);
-    g.connect(masterGain);
-    osc.start(now);
-    osc.stop(now + 0.4);
+    meow.currentTime = 0;
+    meow.play().catch(() => {});
   }
 
   function sfxBrew() {
@@ -208,14 +218,25 @@
     togglePlay() {
       ensureContext();
       playing = !playing;
-      if (playing) scheduleLoop();
-      else clearTimeout(chordTimer);
+      clearTimeout(chordTimer);
+      if (!playing) recording.pause();
+      else if (TRACKS[trackIndex].url) {
+        recording.src = TRACKS[trackIndex].url;
+        recording.play().catch(() => { playing = false; });
+      } else scheduleLoop();
       return playing;
     },
     nextTrack(dir = 1) {
+      clearTimeout(chordTimer);
+      recording.pause();
       trackIndex = (trackIndex + dir + TRACKS.length) % TRACKS.length;
       stepIdx = 0;
-      if (playing) scheduleLoop();
+      if (playing) {
+        if (TRACKS[trackIndex].url) {
+          recording.src = TRACKS[trackIndex].url;
+          recording.play().catch(() => { playing = false; });
+        } else scheduleLoop();
+      }
       return TRACKS[trackIndex];
     },
     toggleRain() {

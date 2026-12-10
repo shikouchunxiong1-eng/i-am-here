@@ -4,7 +4,7 @@
    3D rectangular glass aquarium with goldfish & feeding, cream ceramic coffee mug -> Espresso Machine modal,
    4-pane frosted winter window with streetlamp, snowy cottages & falling snow, fairy-lit bookshelves
    (every book clickable for a fresh random escalating 22-page draw), arch-top analog clock (20:00 -> 04:00 + rewind),
-   shelf radio player, and a closed introduction on the desk. */
+   shelf record player, and a closed introduction on the desk. */
 (() => {
   const canvas = document.getElementById('studyCanvas');
   if (!canvas) return;
@@ -551,8 +551,8 @@
         y: L.radio.y - 3,
         w: L.radio.w + 4,
         h: L.radio.h + 5,
-        labelEn: 'Vintage Shelf Radio · Click to Play / Pause Lofi',
-        labelZh: '复古木壳收音机 · 点击播放 / 暂停音乐'
+        labelEn: 'Record player · Click to play or pause',
+        labelZh: '唱片机 · 点击播放或暂停音乐'
       }
     );
     return zones;
@@ -562,13 +562,15 @@
     floatHints.push({ pxX, pxY, text, life: 1.0 });
   }
 
-  function feedFish() {
+  function feedFish(point) {
     const { tank } = getLayout();
     if (window.studyAudio) window.studyAudio.sfxBubble();
+    const foodX = Math.max(0.18, Math.min(0.82, (point.x - tank.x - 4) / (tank.w - 8)));
+    if (fishFoods.length > 30) fishFoods.splice(0, fishFoods.length - 30);
     for (let i = 0; i < 7; i++) {
       fishFoods.push({
-        rx: 0.18 + Math.random() * 0.64,
-        ry: 0.14 + Math.random() * 0.06,
+        rx: Math.max(0.16, Math.min(0.84, foodX + (Math.random() - 0.5) * 0.09)),
+        ry: 0.24 + Math.random() * 0.02,
         eaten: false
       });
     }
@@ -585,7 +587,7 @@
       y: cat.cy - 20,
       life: 1.0
     });
-    addFloatHint(cat.cx - 6, cat.cy - 28, tStr('Purrrr… ♥', '呼噜呼噜… ♥'));
+    addFloatHint(cat.cx - 6, cat.cy - 28, tStr('Meow… ♥', '喵…… ♥'));
     schedule();
   }
 
@@ -1013,22 +1015,20 @@
     const { radio } = L;
     const playing = window.studyAudio && window.studyAudio.isPlaying();
     const radioHover = !bookOpen && hoveredHit && hoveredHit.id === 'player';
-    px(radio.x, radio.y, radio.w, radio.h, radioHover ? '#966348' : '#784c36');
-    px(radio.x, radio.y, radio.w, 1, '#a37155');
-    px(radio.x + 2, radio.y + 3, 15, 11, '#3b2820');
-    // Speaker grille pixel dots
-    for (let gx = radio.x + 4; gx < radio.x + 16; gx += 2) {
-      for (let gy = radio.y + 5; gy < radio.y + 13; gy += 2) {
-        dot(gx, gy, '#8a6b56');
-      }
-    }
-    // Tuning dial & glowing LED
-    pxOval(radio.x + 22, radio.y + 7, 3, 3, '#d9c5a0', '#3b2820');
-    px(radio.x + 21, radio.y + 13, 2, 2, playing ? '#7be38e' : '#b85a46');
+    // A small turntable with a vinyl disc, spindle and articulated tonearm.
+    px(radio.x, radio.y + 3, radio.w, radio.h - 3, '#35241d');
+    px(radio.x + 1, radio.y + 3, radio.w - 2, radio.h - 5, radioHover ? '#a77856' : '#855940');
+    px(radio.x + 2, radio.y + 4, radio.w - 4, 9, '#b89772');
+    pxOval(radio.x + 12, radio.y + 8, 8, 5, '#292728', '#171516');
+    pxOval(radio.x + 12, radio.y + 8, 5, 3, '#424042');
+    pxOval(radio.x + 12, radio.y + 8, 2, 1, '#c5805c');
+    dot(radio.x + 12, radio.y + 8, '#eddbb8');
+    px(radio.x + 22, radio.y + 5, 2, 2, '#2a211c');
+    pxLine(radio.x + 23, radio.y + 6, radio.x + (playing ? 17 : 23), radio.y + 10, '#e8d5b3');
+    px(radio.x + 3, radio.y + 14, 3, 1, playing ? '#d9c07a' : '#614838');
     if (playing) {
-      const ny = Math.round(((time * 0.8) % 1) * 10);
-      dot(radio.x + 12, radio.y - 3 - ny, '#ffe49e');
-      dot(radio.x + 13, radio.y - 4 - ny, '#ffe49e');
+      const phase = Math.floor(time * 3) % 4;
+      dot(radio.x + 10 + phase, radio.y + 6, '#c6b79f');
     }
     // Tiny framed picture on far right of Row 3
     if (pw - 22 > radio.x + radio.w + 26) {
@@ -1093,25 +1093,26 @@
     // Update food flakes & goldfish steering
     for (let i = fishFoods.length - 1; i >= 0; i--) {
       const f = fishFoods[i];
-      f.ry += dt * 0.11;
+      f.ry += dt * 0.025;
       if (f.ry > 0.84 || f.eaten) fishFoods.splice(i, 1);
     }
     for (const fish of fishes) {
       let targetFood = null, bestD = 99;
       for (const f of fishFoods) {
+        if (f.eaten) continue;
         const dist = Math.hypot(f.rx - fish.rx, f.ry - fish.ry);
         if (dist < bestD) { bestD = dist; targetFood = f; }
       }
-      if (targetFood && !reduced.matches) {
+      if (targetFood) {
         const dx = targetFood.rx - fish.rx;
         const dy = targetFood.ry - fish.ry;
-        fish.vx = lerp(fish.vx, Math.sign(dx || 1) * 0.30, dt * 4);
-        fish.ry += Math.sign(dy) * Math.min(Math.abs(dy), dt * 0.28);
-        if (bestD < 0.07) targetFood.eaten = true;
+        fish.vx = lerp(fish.vx, Math.sign(dx || 1) * 0.42, Math.min(1, dt * 7));
+        fish.ry += Math.sign(dy) * Math.min(Math.abs(dy), dt * 0.42);
+        if (bestD < 0.055) { targetFood.eaten = true; fish.vx *= 0.3; }
       } else if (!reduced.matches) {
         fish.ry += Math.sin(time * 1.4 + fish.phase) * dt * 0.03;
       }
-      if (!reduced.matches) fish.rx += fish.vx * dt;
+      if (!reduced.matches || targetFood) fish.rx += fish.vx * dt;
       if (fish.rx < 0.15) { fish.rx = 0.15; fish.vx = Math.abs(fish.vx); }
       if (fish.rx > 0.85) { fish.rx = 0.85; fish.vx = -Math.abs(fish.vx); }
       fish.ry = Math.max(0.24, Math.min(0.76, fish.ry));
@@ -1708,7 +1709,7 @@
       const spineW = w - topShiftX;
       const tiltY = 4;
       const coverH = h - tiltY - 4;
-      const fontPx = Math.max(15, Math.round(7.4 * pixelScale));
+      const fontPx = Math.max(8, Math.round(6.6 * pixelScale));
       const lineStep = Math.round(fontPx * 0.98);
       ctx.save();
       ctx.transform(
@@ -1726,13 +1727,13 @@
       const cyCover = (coverH * 0.48) * pixelScale;
       const y1 = cyCover - lineStep * 0.5;
       const y2 = cyCover + lineStep * 0.5;
-      const maxW = (spineW - 2) * pixelScale;
+      const maxW = (spineW - 9) * pixelScale;
       ctx.fillStyle = 'rgba(24, 18, 16, 0.62)';
       ctx.fillText('Intro', cxCover + 1, y1 + 1, maxW);
       ctx.fillText('duction', cxCover + 1, y2 + 1, maxW);
       ctx.fillStyle = '#faecc8';
       ctx.strokeStyle = '#faecc8';
-      ctx.lineWidth = Math.max(0.8, pixelScale * 0.30);
+      ctx.lineWidth = Math.max(0.8, pixelScale * 0.20);
       ctx.lineJoin = 'round';
       ctx.strokeText('Intro', cxCover, y1, maxW);
       ctx.strokeText('duction', cxCover, y2, maxW);
@@ -1780,7 +1781,7 @@
       ctx.restore();
     }
 
-    if (!reduced.matches || Math.abs(targetTime - displayTime) > 0.001 || floatHints.length > 0) {
+    if (!reduced.matches || fishFoods.length > 0 || Math.abs(targetTime - displayTime) > 0.001 || floatHints.length > 0) {
       animFrame = requestAnimationFrame(renderFrame);
     }
   }
@@ -1822,7 +1823,7 @@
       if (window.studyAudio) window.studyAudio.sfxClick(540);
       if (window.openStudyBook) window.openStudyBook(hit.vol);
     } else if (hit.type === 'tank') {
-      feedFish();
+      feedFish(pt);
     } else if (hit.type === 'cat') {
       petCat();
     } else if (hit.type === 'lamp') {
