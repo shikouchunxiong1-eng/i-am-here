@@ -917,6 +917,46 @@ body.mechanical .inner-voice-text {
 }
 @keyframes hardBlink { 50% { opacity: 0; } }
 
+/* Thin sections form a flexible paper leaf while the page is turning. */
+.curl-leaf {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: visible;
+  filter: drop-shadow(-5px 7px 5px rgba(42, 25, 15, .22));
+}
+.curl-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+  transform-origin: left center;
+  will-change: transform;
+}
+.curl-strip .curl-copy {
+  position: absolute;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  max-width: none;
+  pointer-events: none;
+  animation: none;
+  box-shadow: none !important;
+}
+.curl-copy * { animation: none !important; }
+.curl-reverse, .curl-shade { position: absolute; inset: 0; }
+.curl-reverse {
+  background: #dfcfad;
+  box-shadow: inset 0 0 18px rgba(104, 75, 45, .14);
+}
+body.mechanical .curl-reverse { background: #ccd6db; }
+.curl-shade {
+  background: #563d2c;
+  mix-blend-mode: multiply;
+}
+
 /* Page turn & edge controls */
 .page-turn {
   position: absolute;

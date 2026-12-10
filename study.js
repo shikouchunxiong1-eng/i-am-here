@@ -9,6 +9,9 @@
   const canvas = document.getElementById('studyCanvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
+  const gramophoneImage = new Image();
+  gramophoneImage.src = 'assets/images/gramophone.png';
+  gramophoneImage.addEventListener('load', () => schedule());
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // Offscreen low-res pixel buffer for authentic crisp pixel art
@@ -1000,62 +1003,15 @@
     px(jarX + 1, rr2 - 6, 7, 5, '#7d4d38');
     px(jarX + 2, rr2 - 13, 5, 2, '#9e6b49');
 
-    // Bottom right shelf: flower-horn gramophone with a mahogany cabinet.
+    // Transparent sprite based on the reference gramophone, fitted to the shelf.
     const { radio } = L;
-    const playing = window.studyAudio && window.studyAudio.isPlaying();
-    const radioHover = !bookOpen && hoveredHit && hoveredHit.id === 'player';
-    const x = radio.x, y = radio.y, width = radio.w;
-    const gold = radioHover ? '#ffe5a3' : '#dfbb81';
-    const hornX = x + Math.round(width * 0.34);
-    const hornY = y + 11;
-    const throatX = hornX + 6, throatY = y + 22;
-
-    // Curved brass neck sweeps into the back of the horn.
-    pxLine(throatX + 1, throatY - 1, x + width - 18, y + 25, '#332017', 4);
-    pxLine(x + width - 18, y + 25, x + width - 15, y + 31, '#332017', 4);
-    pxLine(throatX + 1, throatY - 1, x + width - 18, y + 25, '#b58a55', 2);
-    pxLine(x + width - 18, y + 25, x + width - 15, y + 31, '#dfbb81', 2);
-    // Scalloped bell forms a flower with radial facets facing the viewer.
-    for (const [dx, dy, rx, ry] of [
-      [-12, 1, 6, 5], [-10, -5, 6, 5], [-5, -9, 6, 5],
-      [2, -10, 6, 5], [8, -7, 6, 5], [11, -2, 6, 5],
-      [10, 4, 6, 5], [5, 8, 6, 4], [-2, 9, 6, 4], [-9, 7, 6, 4]
-    ]) {
-      pxOval(hornX + dx, hornY + dy, rx, ry, '#ad895e', '#483326');
-      pxOval(hornX + dx, hornY + dy - 1, rx - 1, ry - 1, '#d8bb86');
+    if (gramophoneImage.complete && gramophoneImage.naturalWidth) {
+      pctx.save();
+      pctx.imageSmoothingEnabled = false;
+      pctx.drawImage(gramophoneImage, 158, 12, 1250, 1036,
+        Math.round(radio.x), Math.round(radio.y), radio.w, radio.h);
+      pctx.restore();
     }
-    pxOval(hornX, hornY, 12, 9, '#c9a772', '#a48155');
-    // Fine seams converge on the dark throat.
-    for (const [dx, dy] of [[-16, 0], [-13, -6], [-7, -11], [0, -12],
-      [8, -10], [14, -5], [15, 1], [11, 7], [4, 10], [-6, 10], [-13, 7]]) {
-      pxLine(hornX + dx, hornY + dy, throatX, throatY - 3, '#9c784f');
-    }
-    pxOval(throatX, throatY - 3, 4, 3, '#634a30', '#8e6c42');
-    pxOval(throatX + 1, throatY - 2, 2, 2, '#38291e');
-    pxLine(hornX - 12, hornY - 5, hornX - 8, hornY - 9, '#f4ddb0');
-
-    // Spinning record sits above a broad polished cabinet with corner pillars.
-    const left = x + 3, boxW = width - 6;
-    px(left, y + 27, boxW, 2, '#30211c');
-    px(left + 2, y + 26, boxW - 4, 1, '#c3986a');
-    pxOval(left + Math.floor(boxW * 0.5), y + 26, Math.floor(boxW * .28), 2, '#222020');
-    pxOval(left + Math.floor(boxW * 0.5), y + 26, 4, 1, '#b48b63');
-    if (playing) dot(left + Math.floor(boxW * 0.5) + Math.floor(time * 3) % 8, y + 25, '#e4d6ba');
-    px(left + 1, y + 29, boxW - 2, 12, '#45271f');
-    px(left + 4, y + 30, boxW - 8, 10, radioHover ? '#986349' : '#754634');
-    px(left + 5, y + 31, boxW - 10, 1, '#a77454');
-    px(left + 5, y + 39, boxW - 10, 1, '#3a241e');
-    // Bright pillars and inset brass medallion recall the reference's carved case.
-    for (const column of [left + 3, left + boxW - 5]) {
-      px(column, y + 29, 3, 12, '#be986b');
-      px(column + 1, y + 30, 1, 10, '#f0d2a0');
-      px(column - 1, y + 29, 5, 1, '#dec397');
-      px(column - 1, y + 40, 5, 1, '#35231d');
-    }
-    pxOval(left + Math.floor(boxW / 2), y + 35, 7, 4, '#ccac78', '#3d2920');
-    pxOval(left + Math.floor(boxW / 2), y + 35, 4, 2, '#5d4433');
-    px(left - 1, y + 41, boxW + 2, 2, '#38241d');
-    px(left, y + 41, boxW, 1, gold);
 
     // Draw decorative books and the five selectable volumes across both bookcases.
     for (const b of shelfBooks) {

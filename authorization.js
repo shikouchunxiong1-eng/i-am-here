@@ -580,33 +580,79 @@ readerOverlay.addEventListener('click', e => {
   }
 });
 
+// Build a flexible leaf from narrow sections so its outer edge bends ahead of
+// the gutter. The front retains the text; the reverse is a blank paper surface.
+function makePageCurl(source, scrollTop = body.scrollTop) {
+  const bounds = sheet.getBoundingClientRect();
+  const count = 20;
+  const stripWidth = bounds.width / count;
+  const wrapper = create('div', 'curl-leaf');
+  wrapper.inert = true;
+  wrapper.setAttribute('aria-hidden', 'true');
+
+  const strips = [];
+  for (let i = 0; i < count; i++) {
+    const strip = create('div', 'curl-strip');
+    strip.style.width = `${stripWidth + 0.7}px`;
+    const face = source.cloneNode(true);
+    face.removeAttribute('id');
+    face.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+    face.classList.add('curl-copy');
+    face.style.width = `${bounds.width}px`;
+    face.style.height = `${bounds.height}px`;
+    face.style.left = `${-i * stripWidth}px`;
+    const reverse = create('div', 'curl-reverse');
+    const shade = create('div', 'curl-shade');
+    strip.append(face, reverse, shade);
+    wrapper.append(strip);
+    strips.push({ strip, face, reverse, shade });
+  }
+  sheet.parentElement.append(wrapper);
+  for (const { face } of strips) face.querySelector('.page-body').scrollTop = scrollTop;
+  return { wrapper, strips, stripWidth };
+}
+
+function animatePageCurl(leaf, direction, duration, done) {
+  const start = performance.now();
+  const { wrapper, strips, stripWidth } = leaf;
+
+  function frame(now) {
+    const elapsed = Math.min(1, (now - start) / duration);
+    const eased = elapsed * elapsed * (3 - 2 * elapsed);
+    const progress = direction > 0 ? eased : 1 - eased;
+    let edge = 0;
+    strips.forEach(({ strip, face, reverse, shade }, i) => {
+      const u = (i + 0.5) / strips.length;
+      // The free edge lifts first, then the fold travels towards the gutter.
+      const turn = Math.max(0, Math.min(1, progress * 1.4 - (1 - u) * 0.4));
+      const angle = Math.PI * turn;
+      const projected = Math.cos(angle) * stripWidth;
+      const x = edge + Math.min(0, projected);
+      const rise = Math.sin(angle) * u * 5;
+      strip.style.transform = `translate(${x}px, ${-rise}px) scaleX(${Math.max(0.012, Math.abs(projected) / stripWidth)})`;
+      strip.style.height = `calc(100% + ${rise * 1.2}px)`;
+      strip.style.zIndex = String(projected >= 0 ? strips.length - i : i + 1);
+      face.style.visibility = projected >= 0 ? 'visible' : 'hidden';
+      reverse.style.visibility = projected < 0 ? 'visible' : 'hidden';
+      shade.style.opacity = String(Math.sin(angle) * 0.18);
+      edge += projected;
+    });
+    if (elapsed < 1) requestAnimationFrame(frame);
+    else { wrapper.remove(); done(); }
+  }
+  requestAnimationFrame(frame);
+}
+
 function triggerTakeoverFromLastPage() {
   turning = true;
   sealed = true;
   select('paper').inert = true;
   document.documentElement.classList.add('sealed');
-
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let overlay = null;
-  if (!reduced && typeof sheet.animate === 'function') {
-    overlay = sheet.cloneNode(true);
-    overlay.removeAttribute('id');
-    overlay.classList.add('page-turn');
-    overlay.inert = true;
-    overlay.setAttribute('aria-hidden', 'true');
-    sheet.parentElement.append(overlay);
-  }
-
+  const leaf = reduced ? null : makePageCurl(sheet);
   finish();
-
-  if (!overlay) { turning = false; return; }
-  const animation = overlay.animate([
-    { transform: 'rotateY(0deg)', filter: 'brightness(1)' },
-    { transform: 'rotateY(-180deg)', filter: 'brightness(.72)' }
-  ], { duration: 700, easing: 'cubic-bezier(.42,0,.22,1)' });
-  const done = () => { overlay.remove(); turning = false; };
-  animation.onfinish = done;
-  animation.oncancel = done;
+  if (!leaf) { turning = false; return; }
+  animatePageCurl(leaf, 1, 850, () => { turning = false; });
 }
 
 function finish() {
@@ -739,34 +785,14 @@ function advance(direction) {
   if (!secondPass) pageRecords[target] = drawForPage(target);
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let overlay = null;
-  if (!reduced && typeof sheet.animate === 'function') {
-    overlay = sheet.cloneNode(true);
-    overlay.removeAttribute('id');
-    overlay.classList.add('page-turn');
-    if (direction < 0) overlay.classList.add('reverse');
-    overlay.inert = true;
-    overlay.setAttribute('aria-hidden', 'true');
-    sheet.parentElement.append(overlay);
-  }
-
+  const scrollTop = body.scrollTop;
+  const frontSnapshot = !reduced && direction > 0 ? sheet.cloneNode(true) : null;
   group = target;
   render();
 
-  const done = () => {
-    if (overlay) overlay.remove();
-    turning = false;
-  };
-  if (!overlay) { done(); return; }
-  const endAngle = direction > 0 ? -180 : 180;
-  const duration = secondPass ? 420 : 700;
-  const easing = secondPass ? 'steps(14)' : 'cubic-bezier(.42,0,.22,1)';
-  const animation = overlay.animate([
-    { transform: 'rotateY(0deg)', filter: 'brightness(1)' },
-    { transform: 'rotateY(' + endAngle + 'deg)', filter: 'brightness(.76)' }
-  ], { duration, easing });
-  animation.onfinish = done;
-  animation.oncancel = done;
+  if (reduced) { turning = false; return; }
+  const leaf = makePageCurl(frontSnapshot || sheet, direction > 0 ? scrollTop : body.scrollTop);
+  animatePageCurl(leaf, direction, secondPass ? 680 : 920, () => { turning = false; });
 }
 
 /* ==========================================================================
