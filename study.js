@@ -3,7 +3,7 @@
    zero vector strokes, soft warm umber/cocoa palette, sleeping Orange Tabby Cat on plaid cushion,
    3D rectangular glass aquarium with goldfish & feeding, cream ceramic coffee mug -> Espresso Machine modal,
    4-pane frosted winter window with streetlamp, snowy cottages & falling snow, fairy-lit bookshelves
-   (every book clickable for a fresh random escalating 22-page draw), arch-top analog clock (20:00 -> 04:00 + rewind),
+   (five marked volumes, each drawing from one stage), arch-top analog clock (20:00 -> 04:00 + rewind),
    shelf record player, and a closed introduction on the desk. */
 (() => {
   const canvas = document.getElementById('studyCanvas');
@@ -77,25 +77,13 @@
   const pageEdge = '#cebc99';
   const pageCream = '#efe3c9';
 
-  // 8 Featured Named Volumes across Left & Right Bookcases (plus all surrounding vertical & stacked books clickable!)
+  // Five distinct volumes, scattered across the two shelves.
   const FEATURED_SPECS = [
-    { id: 1, roman: 'I',    shelf: 'L', row: 0, u: 0.24, w: 8, h: 24, titleEn: 'Volume I · Domestic Traces',    titleZh: '第一册 · 日常微痕' },
-    { id: 2, roman: 'II',   shelf: 'L', row: 0, u: 0.62, w: 7, h: 23, titleEn: 'Volume II · Borrowed Tastes',   titleZh: '第二册 · 借来的品味' },
-    { id: 3, roman: 'III',  shelf: 'L', row: 2, u: 0.18, w: 8, h: 25, titleEn: 'Volume III · Quiet Replies',     titleZh: '第三册 · 代回的话' },
-    { id: 4, roman: 'IV',   shelf: 'L', row: 2, u: 0.44, w: 7, h: 23, titleEn: 'Volume IV · Unsent Drafts',      titleZh: '第四册 · 未寄出的草稿' },
-    { id: 5, roman: 'V',    shelf: 'R', row: 0, u: 0.20, w: 8, h: 24, titleEn: 'Volume V · Night Confessions',   titleZh: '第五册 · 深夜告解' },
-    { id: 6, roman: 'VI',   shelf: 'R', row: 1, u: 0.16, w: 8, h: 25, titleEn: 'Volume VI · Shared Secrets',     titleZh: '第六册 · 共享的秘密' },
-    { id: 7, roman: 'VII',  shelf: 'R', row: 1, u: 0.72, w: 8, h: 24, titleEn: 'Volume VII · Proxy Signatures',  titleZh: '第七册 · 代签之名' },
-    { id: 8, roman: 'VIII', shelf: 'R', row: 2, u: 0.28, w: 8, h: 25, titleEn: 'Volume VIII · Familiar Voices', titleZh: '第八册 · 熟悉的声音' }
-  ];
-
-  const EXTRA_TITLES = [
-    ['Archive Folio · Stray Questions', '馆藏散叶 · 零落日常'],
-    ['Archive Folio · Snowy Night Queries', '馆藏散叶 · 雪夜叩问'],
-    ['Archive Folio · Borrowed Sentences', '馆藏散叶 · 借来的句子'],
-    ['Archive Folio · Silent Delegations', '馆藏散叶 · 无声让渡'],
-    ['Archive Folio · Ghostwritten Notes', '馆藏散叶 · 代笔手札'],
-    ['Archive Folio · Proxy Memories', '馆藏散叶 · 代理记忆']
+    { id: 1, roman: 'I', shelf: 'L', row: 0, u: 0.24, w: 10, h: 28, titleEn: 'A Small Question', titleZh: '一个小问题' },
+    { id: 2, roman: 'II', shelf: 'R', row: 0, u: 0.62, w: 10, h: 28, titleEn: 'Borrowed Words', titleZh: '借来的词句' },
+    { id: 3, roman: 'III', shelf: 'L', row: 2, u: 0.18, w: 10, h: 28, titleEn: 'The Space Between Us', titleZh: '我们之间的空隙' },
+    { id: 4, roman: 'IV', shelf: 'R', row: 1, u: 0.72, w: 10, h: 28, titleEn: 'What We Leave Unsaid', titleZh: '那些没有说出口的' },
+    { id: 5, roman: 'V', shelf: 'R', row: 2, u: 0.28, w: 10, h: 28, titleEn: 'A Voice of My Own', titleZh: '属于我的声音' }
   ];
 
   let seed = 20261209;
@@ -324,15 +312,12 @@
     });
 
     function addExtraBook(props) {
-      const pair = EXTRA_TITLES[extraIdx % EXTRA_TITLES.length];
       const folioNum = extraIdx + 9;
       extraIdx++;
       shelfBooks.push({
         key: 'folio-' + folioNum,
         featured: false,
         id: folioNum,
-        titleEn: `${pair[0]} (#${folioNum})`,
-        titleZh: `${pair[1]}（第 ${folioNum} 卷）`,
         ...props
       });
     }
@@ -470,6 +455,7 @@
 
     for (let i = shelfBooks.length - 1; i >= 0; i--) {
       const b = shelfBooks[i];
+      if (!b.featured) continue;
       zones.push({
         type: 'volume',
         id: b.key,
@@ -478,8 +464,8 @@
         y: b.y - 2,
         w: b.w + 2,
         h: b.h + 3,
-        labelEn: `${b.titleEn} · Click to Pull & Read`,
-        labelZh: `${b.titleZh} · 点击抽书阅读（随机抽取提示词）`
+        labelEn: `${b.roman} · ${b.titleEn}`,
+        labelZh: `${b.roman} · ${b.titleZh}`
       });
     }
 
@@ -884,7 +870,21 @@
     const stamp = book.featured ? '#dec79a' : '#c2ae8e';
     fill(x + 2, y + 4, w - 4, 1, stamp);
     fill(x + 2, y + h - 4, w - 4, 1, stamp);
-    if (book.featured || w >= 7) {
+    if (book.featured && book.roman) {
+      const marks = { I: [1], II: [1, 1], III: [1, 1, 1], IV: [1, 2], V: [2] };
+      const glyphs = marks[book.roman];
+      const width = glyphs.reduce((sum, n) => sum + n, 0) + glyphs.length - 1;
+      let left = x + Math.floor((w - width) / 2);
+      for (const mark of glyphs) {
+        if (mark === 1) fill(left, y + 10, 1, 4, '#ffe7ac');
+        else {
+          fill(left, y + 10, 1, 3, '#ffe7ac');
+          fill(left + 2, y + 10, 1, 3, '#ffe7ac');
+          fill(left + 1, y + 13, 1, 1, '#ffe7ac');
+        }
+        left += mark === 1 ? 2 : 4;
+      }
+    } else if (w >= 7) {
       // The two leaves of a tiny open book form the press mark.
       const mid = x + Math.floor((w - 1) / 2);
       const cy = y + Math.floor(h / 2);
@@ -1057,7 +1057,7 @@
     px(left - 1, y + 41, boxW + 2, 2, '#38241d');
     px(left, y + 41, boxW, 1, gold);
 
-    // Draw EVERY clickable book (vertical & horizontal stacks) across both bookcases!
+    // Draw decorative books and the five selectable volumes across both bookcases.
     for (const b of shelfBooks) {
       if (bookOpen && activeBookKey === b.key) {
         px(b.x + 1, b.y + 2, Math.max(2, b.w - 2), b.h - 2, '#1f1310');
@@ -1903,10 +1903,8 @@
       addFloatHint(mug.x + 10, mug.y - 10, tStr(`Fresh ${recipeEn}!`, `${recipeZh}已端上书桌 ☕`));
       schedule();
     },
-    pickRandomVolume() {
-      const featured = shelfBooks.filter(b => b.featured);
-      const pool = featured.length ? featured : shelfBooks;
-      return pool[Math.floor(Math.random() * pool.length)];
+    getVolumes() {
+      return shelfBooks.filter(b => b.featured).sort((a, b) => a.id - b.id);
     },
     getFormattedTime() {
       return formatNightClock(targetTime);

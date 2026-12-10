@@ -18,18 +18,12 @@ const coffeeModal = select('coffeeModal');
 const deskGuide = select('deskGuide');
 const deskGuideButton = select('deskGuideButton');
 
-const totalPages = 22;
+const totalPages = 5;
 let language = 'en';
 try { language = localStorage.getItem('by-proxy-language') === 'zh' ? 'zh' : 'en'; } catch {}
 
 let isBookOpen = false;
-let currentVolume = {
-  id: 1,
-  roman: 'I',
-  color: '#8f3931',
-  titleEn: 'Volume I · Domestic Traces',
-  titleZh: '第一册 · 日常微痕'
-};
+let currentVolume = null;
 let group = 0, sealed = false, finished = false, turning = false, lastWheel = 0, secondPass = false;
 let printRunId = 0;
 
@@ -44,15 +38,13 @@ function hasSource(record) { return Boolean(record.source && !record.readOnly &&
 function recordKey(record) { return record.row != null ? 'row-' + record.row : String(record.id); }
 
 // Draw only from sourced records. The ordering is editorial, not a single user's history.
-const POOLS = {
-  curiosity: materials.slice(0, 25),
-  expression: materials.slice(25, 50),
-  decisionsGeneral: materials.slice(50, 70),
-  decisionsPivot: materials.slice(70, 75),
-  concealment: materials.slice(75, 90),
-  impersonationDocs: materials.slice(90, 100),
-  impersonationVoice: materials.slice(100, 110)
-};
+const STAGE_POOLS = [
+  materials.slice(0, 25),
+  materials.slice(25, 50),
+  materials.slice(50, 75),
+  materials.slice(75, 90),
+  materials.slice(90, 110)
+];
 
 const CHAPTER_META = [
   {
@@ -102,29 +94,15 @@ const CHAPTER_META = [
   }
 ];
 
-function poolForPage(pageIndex) {
-  if (pageIndex < 5) return POOLS.curiosity;
-  if (pageIndex < 10) return POOLS.expression;
-  if (pageIndex < 14) return POOLS.decisionsGeneral;
-  if (pageIndex === 14) return POOLS.decisionsPivot;
-  if (pageIndex < 18) return POOLS.concealment;
-  if (pageIndex < 20) return POOLS.impersonationDocs;
-  return POOLS.impersonationVoice;
-}
-
-function chapterIndexForPage(pageIndex) {
-  if (pageIndex < 5) return 0;
-  if (pageIndex < 10) return 1;
-  if (pageIndex < 15) return 2;
-  if (pageIndex < 18) return 3;
-  return 4;
+function chapterIndexForPage() {
+  return currentVolume.id - 1;
 }
 
 const seenPerPool = new WeakMap();
 let pageRecords = new Array(totalPages).fill(null);
 
 function drawForPage(pageIndex) {
-  const pool = poolForPage(pageIndex);
+  const pool = STAGE_POOLS[currentVolume.id - 1];
   if (pool.length <= 1) return pool[0];
 
   let seen = seenPerPool.get(pool);
@@ -135,9 +113,8 @@ function drawForPage(pageIndex) {
 
   const currentKey = pageRecords[pageIndex] ? recordKey(pageRecords[pageIndex]) : null;
   const activeInChapter = new Set();
-  const targetChapter = chapterIndexForPage(pageIndex);
   for (let i = 0; i < totalPages; i++) {
-    if (i !== pageIndex && chapterIndexForPage(i) === targetChapter && pageRecords[i]) {
+    if (i !== pageIndex && pageRecords[i]) {
       activeInChapter.add(recordKey(pageRecords[i]));
     }
   }
@@ -168,7 +145,7 @@ function populateBookRandomly() {
 }
 
 function formatClockAtPage(pageIndex) {
-  const progress = pageIndex / (totalPages - 1);
+  const progress = (currentVolume.id - 1 + pageIndex / (totalPages - 1)) / 5;
   const totalMinutes = Math.round(20 * 60 + progress * 8 * 60) % (24 * 60);
   const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
   const mm = String(totalMinutes % 60).padStart(2, '0');
@@ -227,7 +204,7 @@ function renderLeftPage(record, chIdx) {
     const stamp = create('div', 'ex-stamp-row');
     stamp.append(
       create('span', '', t(`NIGHT ${clockStr}`, `深夜 ${clockStr}`)),
-      create('span', '', t(`FOLIO ${String(group + 1).padStart(2, '0')}/22`, `第 ${String(group + 1).padStart(2, '0')}/22 叶`))
+      create('span', '', t(`FOLIO ${String(group + 1).padStart(2, '0')}/${String(totalPages).padStart(2, '0')}`, `第 ${String(group + 1).padStart(2, '0')}/${String(totalPages).padStart(2, '0')} 叶`))
     );
 
     const noteLabel = create('span', 'ex-kicker', t('ARTIST’S CHAPTER NOTE', '作品编排说明'));
@@ -396,13 +373,13 @@ function renderDeskGuide() {
   );
   select('guideCreditStart').textContent = t('The prompts come from ', '书中的提问取自 ');
   select('guideCreditEnd').textContent = t(
-    ' and published sources. The chapters bring different people’s words together. The AI voice you encounter later is fictional.',
-    ' 数据集和公开文献。每一章都把不同人的话编排在一起。后来出现的 AI 独白是为这件作品创作的。'
+    ' and published sources. The books bring different people’s words together. The AI voice you encounter later is fictional.',
+    ' 数据集和公开文献。每本书都把不同人的话编排在一起。后来出现的 AI 独白是为这件作品创作的。'
   );
   select('guideHow').textContent = t('How to read', '怎样阅读');
   select('guideChoose').textContent = t(
-    'Pick a book from either shelf, or draw one below. Each reading brings together 22 prompts in five chapters.',
-    '从任一侧书架挑一本书，也可以点下方按钮随机抽一本。每次阅读都有五章，共 22 个提问。'
+    'Five marked books are scattered across the shelves. Each holds five questions drawn from one stage. Read them in order, or explore freely.',
+    '书架上散落着五本有标记的书，每本从一个阶段的词库中抽取五个问题。可以按顺序阅读，也可以自由探索。'
   );
   select('guideTurn').textContent = t(
     'Tap a page edge to turn it. You can also swipe left or right, or use the arrow keys.',
@@ -414,7 +391,7 @@ function renderDeskGuide() {
   );
   select('guideLanguage').textContent = t('中文', 'EN');
   select('guideLanguage').setAttribute('aria-label', t('切换至中文', 'Switch to English'));
-  select('guideRead').textContent = t('Draw a book →', '随机抽一本 →');
+  select('guideRead').textContent = t('Choose a book →', '选择一本书 →');
   select('guideShelves').textContent = t('Back to the shelves', '回到书架');
 }
 
@@ -424,13 +401,13 @@ function renderInterface() {
   select('language').setAttribute('aria-label', t('切换至中文', 'Switch to English'));
   renderDeskGuide();
   if (drawBookBtn) {
-    drawBookBtn.textContent = t('Draw a book', '随机抽书');
+    drawBookBtn.textContent = t('Choose a book', '选择一本书');
     drawBookBtn.hidden = isBookOpen;
   }
   returnShelfBtn.textContent = t('← Return Book to Shelf', '← 合上并放回书架');
   roomHint.textContent = isBookOpen
-    ? t(`${currentVolume.titleEn} · Return this book to draw another`, `正在阅读：${currentVolume.titleZh}（放回书架后可抽取另一本）`)
-    : t('Choose a book from either shelf, or open the introduction on the desk.', '从两侧书架挑一本书，或先翻开桌上的导读。');
+    ? t(`${currentVolume.titleEn} · Return this book to choose another`, `正在阅读：${currentVolume.titleZh}（放回书架后可选择另一本）`)
+    : t('Find five marked books across the shelves, or choose one from the list.', '在两侧书架寻找五本标记的书，或从目录选择。');
   select('navigation').textContent = t(
     'Click page edges  ·  Arrow keys  ·  Mouse wheel  ·  [Esc] Return to shelf',
     '点击书页边缘翻页  ·  方向键  ·  滚轮  ·  [Esc] 放回书架换书'
@@ -451,7 +428,7 @@ function render(options = {}) {
 
   const lead = pageRecords[group];
   const chIdx = chapterIndexForPage(group);
-  const progress = group / (totalPages - 1);
+  const progress = (currentVolume.id - 1 + group / (totalPages - 1)) / 5;
 
   document.body.classList.toggle('mechanical', secondPass);
   if (window.studyRoom) {
@@ -500,15 +477,24 @@ function render(options = {}) {
     }, 110);
   }
 
+  if (!secondPass && group === totalPages - 1 && currentVolume.id !== 5) {
+    select('navigation').textContent = t('Last page · Turn once more to return to the shelves', '最后一页 · 再翻一次返回书架');
+    next.setAttribute('aria-label', t('Return to the shelves', '返回书架'));
+  } else {
+    select('navigation').textContent = t('Click page edges · Arrow keys · Swipe · [Esc] Return to shelf', '点击书页边缘翻页 · 方向键 · 左右轻扫 · [Esc] 返回书架');
+    next.setAttribute('aria-label', t('Next page', '下一页'));
+  }
   previous.disabled = group === 0 || sealed;
   next.disabled = sealed || finished || (secondPass && group === totalPages - 1);
 }
 
-/* Open a book pulled from the panoramic study bookshelf -> fresh random escalating 22-page draw! */
+/* Open a stage book and draw questions from its own collection. */
 window.openStudyBook = function openStudyBook(vol) {
   if (coffeeModal.open) coffeeModal.close();
   if (deskGuide.open) deskGuide.close();
-  if (vol) currentVolume = vol;
+  if (!vol || !vol.featured || vol.id < 1 || vol.id > 5) return;
+  currentVolume = vol;
+  if (select('bookSelector').open) select('bookSelector').close();
   book.style.setProperty('--cloth-cover', currentVolume.color);
   isBookOpen = true;
   group = 0;
@@ -548,17 +534,41 @@ function closeBookToShelf() {
   drawBookBtn.focus({ preventScroll: true });
 }
 
-function drawRandomBook() {
-  const vol = window.studyRoom?.pickRandomVolume() || currentVolume;
-  window.openStudyBook(vol);
+function openBookSelector() {
+  const selector = select('bookSelector');
+  const list = select('bookChoices');
+  list.replaceChildren();
+  for (const vol of window.studyRoom.getVolumes()) {
+    const button = create('button', 'book-choice');
+    button.type = 'button';
+    button.style.setProperty('--choice-color', vol.color);
+    const meta = CHAPTER_META[vol.id - 1];
+    button.append(
+      create('span', 'choice-number', vol.roman),
+      create('span', 'choice-name', t(vol.titleEn, vol.titleZh)),
+      create('span', 'choice-stage', t(meta.en, meta.zh))
+    );
+    button.addEventListener('click', () => {
+      window.openStudyBook(vol);
+      select('pageSection').focus({ preventScroll: true });
+    });
+    list.append(button);
+  }
+  select('bookSelectorTitle').textContent = t('Five books', '五本书');
+  select('closeBookSelector').textContent = t('Back to the room', '返回书房');
+  selector.showModal();
 }
 
-drawBookBtn.onclick = drawRandomBook;
+drawBookBtn.onclick = openBookSelector;
+select('closeBookSelector').onclick = () => select('bookSelector').close();
+select('bookSelector').addEventListener('click', event => {
+  if (event.target === select('bookSelector')) select('bookSelector').close();
+});
 deskGuideButton.onclick = () => deskGuide.showModal();
 select('guideShelves').onclick = () => deskGuide.close();
 select('guideRead').onclick = () => {
-  drawRandomBook();
-  select('pageSection').focus({ preventScroll: true });
+  deskGuide.close();
+  openBookSelector();
 };
 deskGuide.addEventListener('click', event => {
   if (event.target === deskGuide) deskGuide.close();
@@ -716,7 +726,8 @@ function advance(direction) {
   if (!isBookOpen || finished || coffeeModal.open || turning || sealed) return;
 
   if (!secondPass && group === totalPages - 1 && direction > 0) {
-    triggerTakeoverFromLastPage();
+    if (currentVolume.id === 5) triggerTakeoverFromLastPage();
+    else closeBookToShelf();
     return;
   }
 
@@ -915,11 +926,6 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') { event.preventDefault(); closeBookToShelf(); return; }
   if (event.key === 'ArrowRight') { event.preventDefault(); advance(1); }
   if (event.key === 'ArrowLeft') { event.preventDefault(); advance(-1); }
-  if (event.key === 'm' || event.key === 'M') {
-    event.preventDefault();
-    secondPass = !secondPass;
-    render();
-  }
 });
 
 document.addEventListener('wheel', event => {

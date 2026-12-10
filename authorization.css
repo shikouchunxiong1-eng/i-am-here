@@ -1026,3 +1026,51 @@ html.sealed { overscroll-behavior: none; }
   .takeover-line:last-child::after, .eof-cursor { animation: none; }
   .lead-question, .reader { animation: none; }
 }
+
+.book-selector {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  padding: clamp(22px, 4vw, 36px);
+  color: #382c28;
+  background: #efe3c9;
+  border: 4px solid #795343;
+  outline: 2px solid #382c28;
+  box-shadow: 4px 6px #382c28;
+}
+.book-selector::backdrop { background: rgba(32, 24, 25, .68); }
+.book-selector h2 {
+  margin: 0 0 18px;
+  font: 500 2rem/1.15 Georgia, "Songti SC", serif;
+}
+.book-choices { display: grid; gap: 5px; }
+.book-choice {
+  display: grid;
+  grid-template-columns: 2.1rem 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  color: #382c28;
+  background: #e6d7bb;
+  border: 1px solid #c8b394;
+  border-left: 6px solid var(--choice-color);
+  padding: 12px 13px;
+}
+.book-choice:hover, .book-choice:focus-visible { background: #fff1d4; }
+.choice-number { color: #865f48; font: 700 .8rem/1.2 Georgia, serif; }
+.choice-name { font: 600 1rem/1.25 Georgia, "Songti SC", serif; }
+.choice-stage { color: #705a46; font: .65rem/1.3 ui-monospace, monospace; white-space: nowrap; }
+#closeBookSelector {
+  margin-top: 16px;
+  padding: 5px 0;
+  background: transparent;
+  border: 0;
+  color: #633c30;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+@media (max-width: 480px) {
+  .book-choice { grid-template-columns: 1.5rem 1fr; padding: 10px; }
+  .choice-stage { grid-column: 2; }
+}
