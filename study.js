@@ -3,7 +3,7 @@
    zero vector strokes, soft warm umber/cocoa palette, sleeping Orange Tabby Cat on plaid cushion,
    3D rectangular glass aquarium with goldfish & feeding, cream ceramic coffee mug -> Espresso Machine modal,
    4-pane frosted winter window with streetlamp, snowy cottages & falling snow, fairy-lit bookshelves
-   (five marked volumes, each drawing from one stage), arch-top analog clock (20:00 -> 04:00 + rewind),
+   (each shelf area draws from one stage), arch-top analog clock (20:00 -> 04:00 + rewind),
    shelf record player, and a closed introduction on the desk. */
 (() => {
   const canvas = document.getElementById('studyCanvas');
@@ -317,11 +317,20 @@
     function addExtraBook(props) {
       const folioNum = extraIdx + 9;
       extraIdx++;
+      // Upper left, lower left and the three right rows form five regions.
+      const row = props.row ?? -1;
+      const stageId = props.shelf === 'L'
+        ? (row >= 2 ? 3 : 1)
+        : (row < 1 ? 2 : row === 1 ? 4 : 5);
+      const stage = FEATURED_SPECS[stageId - 1];
       shelfBooks.push({
         key: 'folio-' + folioNum,
         featured: false,
-        id: folioNum,
-        ...props
+        ...props,
+        id: stage.id,
+        roman: stage.roman,
+        titleEn: stage.titleEn,
+        titleZh: stage.titleZh
       });
     }
 
@@ -458,7 +467,6 @@
 
     for (let i = shelfBooks.length - 1; i >= 0; i--) {
       const b = shelfBooks[i];
-      if (!b.featured) continue;
       zones.push({
         type: 'volume',
         id: b.key,
@@ -472,6 +480,8 @@
       });
     }
 
+    // The aquarium and other foreground objects are painted over the shelves.
+    const bookZones = zones.splice(0);
     zones.push(
       {
         type: 'tank',
@@ -534,7 +544,7 @@
         labelZh: '留声机 · 点击播放或暂停音乐'
       }
     );
-    return zones;
+    return [...zones, ...bookZones];
   }
 
   function addFloatHint(pxX, pxY, text) {
@@ -1013,7 +1023,7 @@
       pctx.restore();
     }
 
-    // Draw decorative books and the five selectable volumes across both bookcases.
+    // Draw every selectable book across both bookcases.
     for (const b of shelfBooks) {
       if (bookOpen && activeBookKey === b.key) {
         px(b.x + 1, b.y + 2, Math.max(2, b.w - 2), b.h - 2, '#1f1310');
@@ -1645,6 +1655,29 @@
         px(dx + 3, deskY + 68, span - 6, 26, '#452b21');
         px(dx + 3, deskY + 68, span - 6, 1, '#5e3c2e');
         px(dx + Math.floor(span * 0.5) - 6, deskY + 80, 12, 3, '#b58450');
+      }
+      const floorTop = deskY + 100;
+      if (floorTop < fullPh) {
+        px(0, floorTop, pw, fullPh - floorTop, '#654333');
+        px(0, floorTop, pw, 2, '#281913');
+        // Wide wood planks recede towards the bottom edge of the drawers.
+        let top = floorTop + 3;
+        let row = 0;
+        while (top < fullPh) {
+          const boardHeight = 13 + Math.floor(row * 2);
+          const bottom = Math.min(fullPh, top + boardHeight);
+          px(0, top, pw, bottom - top, row % 2 ? '#70503d' : '#795440');
+          px(0, top, pw, 1, '#4e3228');
+          px(0, top + 1, pw, 1, 'rgba(220, 165, 117, .12)');
+          for (let joint = (row % 2 ? 45 : 10); joint < pw; joint += 104) {
+            px(joint, top + 2, 1, Math.max(1, bottom - top - 2), '#5c3c2f');
+          }
+          for (let grain = 0; grain < pw; grain += 77) {
+            px(grain + (row * 17) % 23, top + Math.floor(boardHeight * .5), 26, 1, 'rgba(66, 39, 28, .17)');
+          }
+          top = bottom;
+          row++;
+        }
       }
     }
 

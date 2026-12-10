@@ -6,7 +6,7 @@ The site is static. Open `index.html`, or serve this directory with any static w
 
 ## Current winter study-room edition
 
-The current reader has five stage books scattered across the study. Each presents five sourced prompts randomly drawn from its own curated stage pool. Readers can choose any book, and completing the fifth book triggers the fictional takeover and rewind. All 107 WildChat prompts and three publication excerpts were checked against their sources on 9 December 2026. The question title opens the original record; translated text and article excerpts are marked. See [SOURCE-AUDIT.md](SOURCE-AUDIT.md) and [verified-selection.csv](verified-selection.csv) for the full scope, verification method, translations and limitations.
+The shelves are divided into five stage regions. Opening any book draws ten sourced prompts from that region’s curated stage pool. Completing a book from the fifth stage triggers the fictional takeover and rewind. All 107 WildChat prompts and three publication excerpts were checked against their sources on 9 December 2026. The question title opens the original record; translated text and article excerpts are marked. See [SOURCE-AUDIT.md](SOURCE-AUDIT.md) and [verified-selection.csv](verified-selection.csv) for the full scope, verification method, translations and limitations.
 
 The second-pass voice, chapter notes and fictional profile are authored elements of the artwork, not source quotations. The preserved `v1.html` and `v1/` are historical versions with earlier material, and should not be represented as source-verified. They have been left intact.
 

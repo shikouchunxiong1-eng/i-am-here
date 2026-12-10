@@ -11,14 +11,13 @@ const body = select('pageBody');
 const book = select('book');
 const previous = select('previous');
 const next = select('next');
-const drawBookBtn = select('drawBookBtn');
 const returnShelfBtn = select('returnShelfBtn');
 const roomHint = select('roomHint');
 const coffeeModal = select('coffeeModal');
 const deskGuide = select('deskGuide');
 const deskGuideButton = select('deskGuideButton');
 
-const totalPages = 5;
+const totalPages = 10;
 let language = 'en';
 try { language = localStorage.getItem('by-proxy-language') === 'zh' ? 'zh' : 'en'; } catch {}
 
@@ -378,8 +377,8 @@ function renderDeskGuide() {
   );
   select('guideHow').textContent = t('How to read', '怎样阅读');
   select('guideChoose').textContent = t(
-    'Five marked books are scattered across the shelves. Each holds five questions drawn from one stage. Read them in order, or explore freely.',
-    '书架上散落着五本有标记的书，每本从一个阶段的词库中抽取五个问题。可以按顺序阅读，也可以自由探索。'
+    'Each shelf area is a stage. Left upper and lower shelves are I and III. On the right, read from top to bottom for II, IV and V. Open any book for ten questions.',
+    '每个书架区域对应一个阶段。左侧上、下方分别是 I 和 III，右侧从上到下是 II、IV 和 V。打开任意一本书，阅读该阶段的十个问题。'
   );
   select('guideTurn').textContent = t(
     'Tap a page edge to turn it. You can also swipe left or right, or use the arrow keys.',
@@ -400,14 +399,10 @@ function renderInterface() {
   select('language').textContent = t('中文', 'EN');
   select('language').setAttribute('aria-label', t('切换至中文', 'Switch to English'));
   renderDeskGuide();
-  if (drawBookBtn) {
-    drawBookBtn.textContent = t('Choose a book', '选择一本书');
-    drawBookBtn.hidden = isBookOpen;
-  }
   returnShelfBtn.textContent = t('← Return Book to Shelf', '← 合上并放回书架');
   roomHint.textContent = isBookOpen
     ? t(`${currentVolume.titleEn} · Return this book to choose another`, `正在阅读：${currentVolume.titleZh}（放回书架后可选择另一本）`)
-    : t('Find five marked books across the shelves, or choose one from the list.', '在两侧书架寻找五本标记的书，或从目录选择。');
+    : t('Choose any book on the shelves · Each area holds a different stage', '点击书架上的任意一本书 · 每个区域对应不同阶段');
   select('navigation').textContent = t(
     'Click page edges  ·  Arrow keys  ·  Mouse wheel  ·  [Esc] Return to shelf',
     '点击书页边缘翻页  ·  方向键  ·  滚轮  ·  [Esc] 放回书架换书'
@@ -492,7 +487,7 @@ function render(options = {}) {
 window.openStudyBook = function openStudyBook(vol) {
   if (coffeeModal.open) coffeeModal.close();
   if (deskGuide.open) deskGuide.close();
-  if (!vol || !vol.featured || vol.id < 1 || vol.id > 5) return;
+  if (!vol || !Number.isInteger(vol.id) || vol.id < 1 || vol.id > 5) return;
   currentVolume = vol;
   if (select('bookSelector').open) select('bookSelector').close();
   book.style.setProperty('--cloth-cover', currentVolume.color);
@@ -507,7 +502,6 @@ window.openStudyBook = function openStudyBook(vol) {
   populateBookRandomly();
 
   readerOverlay.hidden = false;
-  if (drawBookBtn) drawBookBtn.hidden = true;
   returnShelfBtn.hidden = false;
   if (window.studyRoom) {
     window.studyRoom.setBookOpen(true, currentVolume.key || ('vol-' + currentVolume.id));
@@ -524,14 +518,13 @@ function closeBookToShelf() {
   secondPass = false;
   document.body.classList.remove('mechanical', 'possessed');
   readerOverlay.hidden = true;
-  if (drawBookBtn) drawBookBtn.hidden = false;
   returnShelfBtn.hidden = true;
   if (window.studyRoom) {
     window.studyRoom.setBookOpen(false);
     window.studyRoom.setTimeState({ progress: 0, rewinding: false, mechanical: false });
   }
   renderInterface();
-  drawBookBtn.focus({ preventScroll: true });
+  deskGuideButton.focus({ preventScroll: true });
 }
 
 function openBookSelector() {
@@ -554,12 +547,11 @@ function openBookSelector() {
     });
     list.append(button);
   }
-  select('bookSelectorTitle').textContent = t('Five books', '五本书');
+  select('bookSelectorTitle').textContent = t('Five stages', '五个阶段');
   select('closeBookSelector').textContent = t('Back to the room', '返回书房');
   selector.showModal();
 }
 
-drawBookBtn.onclick = openBookSelector;
 select('closeBookSelector').onclick = () => select('bookSelector').close();
 select('bookSelector').addEventListener('click', event => {
   if (event.target === select('bookSelector')) select('bookSelector').close();
@@ -781,8 +773,6 @@ function advance(direction) {
   if (target < 0 || target >= totalPages) return;
   turning = true;
   stopMechanicalTyping();
-
-  if (!secondPass) pageRecords[target] = drawForPage(target);
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scrollTop = body.scrollTop;

@@ -53,6 +53,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid #f0c978; outline-offs
   pointer-events: auto;
 }
 
+/* Empty toolbar space lets the books behind it receive pointer input. */
+.toolbar { pointer-events: none; }
+.toolbar button { pointer-events: auto; }
+
 /* Top HUD Toolbar */
 .toolbar {
   height: 54px;
