@@ -53,7 +53,11 @@ const CHAPTER_META = [
     epigraphZh: '食物、照片与记不清的书——日常问题被交给另一双眼睛。',
     traitEn: 'DOMESTIC PERCEPTION & RECALL',
     traitZh: '日常观察与记忆检索',
-    svg: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="27" cy="27" r="14"/><line x1="37" y1="37" x2="52" y2="52"/><circle cx="27" cy="27" r="4"/></svg>`
+    quoteEn: 'I believe a leaf of grass is no less than the journey work of the stars',
+    quoteZh: '我相信，一片草叶并不逊于群星的运行。',
+    quoteCreditEn: 'Walt Whitman · Song of Myself',
+    quoteCreditZh: '沃尔特·惠特曼《自我之歌》 · 译文',
+    quoteUrl: 'https://www.gutenberg.org/files/1322/1322-0.txt'
   },
   {
     en: '02 / EXPRESSION',
@@ -62,7 +66,11 @@ const CHAPTER_META = [
     epigraphZh: '衣服、电影、旅行与故事——向机器询问品味与表达。',
     traitEn: 'AESTHETIC TASTE & VOICE CADENCE',
     traitZh: '审美品味与表达语调',
-    svg: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M46 12 C34 14 22 28 16 48 L28 44 C38 36 46 24 46 12 Z"/><line x1="14" y1="50" x2="36" y2="28"/></svg>`
+    quoteEn: 'This is my letter to the world, / That never wrote to me,',
+    quoteZh: '这是我写给世界的信，而世界从未写信给我。',
+    quoteCreditEn: 'Emily Dickinson · This is my letter to the world',
+    quoteCreditZh: '艾米莉·狄金森《这是我写给世界的信》 · 译文',
+    quoteUrl: 'https://www.gutenberg.org/files/12242/12242-0.txt'
   },
   {
     en: '03 / DECISIONS',
@@ -71,7 +79,11 @@ const CHAPTER_META = [
     epigraphZh: '暧昧回复、道歉与难以开口的对话——由机器拟出的话，交给人来说。',
     traitEn: 'RELATIONAL & LIFE AUTONOMY',
     traitZh: '人际回应与生活决断权',
-    svg: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="32" y1="12" x2="32" y2="52"/><line x1="14" y1="22" x2="50" y2="22"/><path d="M14 22 L8 36 Q14 42 20 36 Z"/><path d="M50 22 L44 36 Q50 42 56 36 Z"/><line x1="22" y1="52" x2="42" y2="52"/></svg>`
+    quoteEn: 'I went to the woods because I wished to live deliberately,',
+    quoteZh: '我走进树林，因为我希望有意识地生活。',
+    quoteCreditEn: 'Henry David Thoreau · Walden',
+    quoteCreditZh: '亨利·戴维·梭罗《瓦尔登湖》 · 译文',
+    quoteUrl: 'https://www.gutenberg.org/files/205/205-0.txt'
   },
   {
     en: '04 / CONCEALMENT',
@@ -80,7 +92,11 @@ const CHAPTER_META = [
     epigraphZh: '关于学习、写作，以及如何向他人解释自己的问题。',
     traitEn: 'PRIVATE JUDGEMENT & AUTHORSHIP',
     traitZh: '私密裁决与署名归属',
-    svg: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="12" y="18" width="40" height="28" rx="2"/><path d="M12 19 L32 34 L52 19"/><circle cx="32" cy="33" r="4.5" fill="currentColor" fill-opacity="0.2"/></svg>`
+    quoteEn: 'False face must hide what the false heart doth know.',
+    quoteZh: '虚假的面容，必须掩藏虚伪的心所知晓的一切。',
+    quoteCreditEn: 'William Shakespeare · Macbeth',
+    quoteCreditZh: '威廉·莎士比亚《麦克白》 · 译文',
+    quoteUrl: 'https://www.gutenberg.org/files/1533/1533-0.txt'
   },
   {
     en: '05 / IDENTITY',
@@ -89,7 +105,11 @@ const CHAPTER_META = [
     epigraphZh: '文献、角色扮演与想象中的身份——一个声音从哪里开始，又在哪里结束。',
     traitEn: 'SOURCES, ROLES & IDENTITY',
     traitZh: '来源、角色与身份',
-    svg: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="26" cy="32" rx="12" ry="16"/><ellipse cx="38" cy="32" rx="12" ry="16" stroke-dasharray="3 2"/></svg>`
+    quoteEn: 'we know what we are, but know not what we may be.',
+    quoteZh: '我们知道自己是什么，却不知道自己将成为怎样的人。',
+    quoteCreditEn: 'William Shakespeare · Hamlet',
+    quoteCreditZh: '威廉·莎士比亚《哈姆雷特》 · 译文',
+    quoteUrl: 'https://www.gutenberg.org/files/1524/1524-0.txt'
   }
 ];
 
@@ -193,10 +213,7 @@ function renderLeftPage(record, chIdx) {
     const card = create('div', 'ex-libris');
     card.style.setProperty('--vol-accent', currentVolume.color);
 
-    const kicker = create('span', 'ex-kicker', t('EX LIBRIS · STUDY ARCHIVE', '藏书票 · 深夜书房档案'));
     const ribbon = create('span', 'ex-vol-ribbon', t(currentVolume.titleEn, currentVolume.titleZh));
-    const emblem = create('div', 'ex-emblem');
-    emblem.innerHTML = meta.svg;
     const chTitle = create('h3', 'ex-chapter', t(meta.en, meta.zh));
     const epigraph = create('p', 'ex-epigraph', t(meta.epigraphEn, meta.epigraphZh));
 
@@ -206,8 +223,14 @@ function renderLeftPage(record, chIdx) {
       create('span', '', t(`FOLIO ${String(group + 1).padStart(2, '0')}/${String(totalPages).padStart(2, '0')}`, `第 ${String(group + 1).padStart(2, '0')}/${String(totalPages).padStart(2, '0')} 叶`))
     );
 
-    const noteLabel = create('span', 'ex-kicker', t('ARTIST’S CHAPTER NOTE', '作品编排说明'));
-    card.append(kicker, ribbon, emblem, chTitle, noteLabel, epigraph, stamp);
+    const quote = create('blockquote', 'ex-quote');
+    quote.append(create('p', 'ex-quote-text', '“' + t(meta.quoteEn, meta.quoteZh) + '”'));
+    const attribution = create('a', 'ex-quote-credit', t(meta.quoteCreditEn, meta.quoteCreditZh));
+    attribution.href = meta.quoteUrl;
+    attribution.target = '_blank';
+    attribution.rel = 'noopener noreferrer';
+    quote.append(attribution);
+    card.append(ribbon, chTitle, epigraph, quote, stamp);
     leftPage.append(card);
   } else {
     const autonomyPct = Math.max(0, Math.round((1 - group / (totalPages - 1)) * 92));
