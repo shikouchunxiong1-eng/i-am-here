@@ -690,7 +690,6 @@ function finish() {
 
   body.replaceChildren();
   const transcript = create('div', 'takeover-transcript');
-  transcript.append(create('p', 'inner-voice-label', t('FICTIONAL VOICE', '虚构声音')));
   body.append(transcript);
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
