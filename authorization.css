@@ -965,6 +965,22 @@ body.mechanical .curl-reverse { background: #ccd6db; }
   mix-blend-mode: multiply;
 }
 
+/* Dispersing type bridges the rewind and the new data-centre scene. */
+.page-fragments {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  overflow: visible;
+}
+.page-fragment {
+  position: absolute;
+  opacity: 0;
+  color: #a3e0e7;
+  font: 600 .9rem/1 ui-monospace, monospace;
+  text-shadow: 0 0 8px rgba(75, 200, 220, .8);
+}
+
 /* Page turn & edge controls */
 .page-turn {
   position: absolute;
@@ -1124,3 +1140,43 @@ html.sealed { overscroll-behavior: none; }
   .book-choice { grid-template-columns: 1.5rem 1fr; padding: 10px; }
   .choice-stage { grid-column: 2; }
 }
+
+/* The archive index takes on the same cold palette after the room changes. */
+body.awakened .desk-guide,
+body.awakened .book-selector {
+  color: #d2e4ea;
+  background: #102832;
+  border-color: #375d69;
+  outline-color: #0a1821;
+}
+body.awakened .guide-flyleaf,
+body.awakened .guide-instructions {
+  color: #d2e4ea;
+  background: #132e39;
+  box-shadow: inset -3px 0 #294955;
+}
+body.awakened .guide-running,
+body.awakened .guide-head h2,
+body.awakened .guide-credit,
+body.awakened .book-selector h2 { color: #c5dce1; }
+body.awakened .guide-language,
+body.awakened #guideShelves,
+body.awakened #closeBookSelector { color: #a1dbe2; }
+body.awakened #guideRead {
+  background: #285b68;
+  color: #e2f4f4;
+  border-color: #0b1d24;
+  box-shadow: 2px 2px #0b1d24;
+}
+body.awakened .book-choice {
+  color: #e0eef0;
+  background: #1b3943;
+  border-color: #49646b;
+  border-left-color: var(--choice-color);
+}
+body.awakened .book-choice:hover,
+body.awakened .book-choice:focus-visible { background: #28505b; }
+body.awakened .choice-number,
+body.awakened .choice-stage { color: #b5cdd1; }
+body.awakened #guideBooks { filter: grayscale(1) sepia(.2) hue-rotate(145deg) saturate(.7); }
+body.awakened .guide-running { border-top-color: #6aaeba; }

@@ -12,6 +12,9 @@
   const gramophoneImage = new Image();
   gramophoneImage.src = 'assets/images/gramophone.png';
   gramophoneImage.addEventListener('load', () => schedule());
+  const dataCenterImage = new Image();
+  dataCenterImage.src = 'assets/images/data-center.png';
+  dataCenterImage.addEventListener('load', () => schedule());
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // Offscreen low-res pixel buffer for authentic crisp pixel art
@@ -32,6 +35,9 @@
   let displayTime = 0;
   let isRewinding = false;
   let isMechanical = false;
+  let roomAwakened = false;
+  let transformationStarted = 0;
+  let sceneMix = 0;
   let lampOn = true;
   let hoveredHit = null;
   let mousePx = { x: -999, y: -999 };
@@ -463,6 +469,25 @@
 
   function getHitZones() {
     const L = getLayout();
+    if (roomAwakened) {
+      const stages = shelfBooks.filter(b => b.featured).sort((a, b) => a.id - b.id);
+      const rackHeight = fullPh * .78;
+      const areas = [
+        { stage: 1, x: 0, y: 0, w: L.caseW, h: rackHeight * .5 },
+        { stage: 3, x: 0, y: rackHeight * .5, w: L.caseW, h: rackHeight * .5 },
+        { stage: 2, x: pw - L.caseW, y: 0, w: L.caseW, h: rackHeight / 3 },
+        { stage: 4, x: pw - L.caseW, y: rackHeight / 3, w: L.caseW, h: rackHeight / 3 },
+        { stage: 5, x: pw - L.caseW, y: rackHeight * 2 / 3, w: L.caseW, h: rackHeight / 3 }
+      ];
+      return areas.map(area => {
+        const vol = stages[area.stage - 1];
+        return {
+          ...area, type: 'volume', id: vol.key, vol,
+          labelEn: `${vol.roman} · ${vol.titleEn}`,
+          labelZh: `${vol.roman} · ${vol.titleZh}`
+        };
+      });
+    }
     const zones = [];
 
     for (let i = shelfBooks.length - 1; i >= 0; i--) {
@@ -1698,6 +1723,58 @@
       }
     }
 
+    if (roomAwakened) {
+      const elapsed = (ts - transformationStarted) / 1000;
+      sceneMix = reduced.matches ? 1 : Math.min(1, Math.max(0, elapsed / 2.8));
+      const imageReady = dataCenterImage.complete && dataCenterImage.naturalWidth;
+      pctx.save();
+      pctx.imageSmoothingEnabled = false;
+      // Staggered columns turn the old shelves and window into server racks.
+      if (sceneMix >= 1) {
+        if (imageReady) pctx.drawImage(dataCenterImage, 0, 0, pw, fullPh);
+        else px(0, 0, pw, fullPh, '#071c2a');
+      } else {
+        const columns = 16;
+        for (let column = 0; column < columns; column++) {
+          const delay = ((column * 7) % columns) / columns * .34;
+          const opacity = Math.max(0, Math.min(1, (sceneMix - delay) / .66));
+          if (!opacity) continue;
+          const left = Math.floor(column * pw / columns);
+          const right = Math.ceil((column + 1) * pw / columns);
+          pctx.save();
+          pctx.beginPath();
+          pctx.rect(left, 0, right - left, fullPh);
+          pctx.clip();
+          pctx.globalAlpha = opacity;
+          if (imageReady) pctx.drawImage(dataCenterImage, 0, 0, pw, fullPh);
+          else px(0, 0, pw, fullPh, '#071c2a');
+          pctx.restore();
+        }
+      }
+
+      if (sceneMix > .7) {
+        pctx.globalAlpha = Math.min(1, (sceneMix - .7) / .3) * .65;
+        // Independent status lights make the server racks feel active.
+        for (const side of [0, pw - L.caseW]) {
+          for (let row = 0; row < 11; row++) {
+            const yy = Math.round(fullPh * (.09 + row * .054));
+            const step = Math.floor(time * 1.7 + row * 2 + side) % 5;
+            px(side + L.caseW * .2 + step * 3, yy, 2, 1, '#81f0ed');
+          }
+        }
+        // A small terminal replaces the guide book and remains clickable.
+        const n = L.notebook;
+        px(n.x, n.y + 3, n.w, n.h - 5, '#101f29');
+        px(n.x + 1, n.y + 4, n.w - 2, n.h - 7, '#193b4b');
+        px(n.x + 3, n.y + 6, n.w - 6, n.h - 11, '#061d28');
+        pctx.fillStyle = '#93dae3';
+        pctx.font = 'bold 6px monospace';
+        pctx.textAlign = 'center';
+        pctx.fillText('INDEX', n.x + n.w / 2, n.y + n.h / 2 + 2);
+      }
+      pctx.restore();
+    }
+
     // 7. Blit Low-Res Pixel Buffer onto High-DPI Screen Canvas with Nearest-Neighbor Scaling!
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -1711,8 +1788,9 @@
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(pxCanvas, ox, oy, drawW, drawH);
 
-    // 7b. Crisp High-DPI Foil Title on the Closed Vertical Introduction Book
-    {
+    // 7b. The printed guide title fades with the original desk.
+    if (sceneMix < 1) {
+      ctx.globalAlpha = 1 - sceneMix;
       const { x: nx, y: ny, w, h } = L.notebook;
       const topShiftX = 10;
       const spineW = w - topShiftX;
@@ -1753,6 +1831,7 @@
       ctx.fillText('Intro', 0, y1);
       ctx.fillText('duction', 0, y2);
       ctx.restore();
+      ctx.globalAlpha = 1;
     }
 
     // 8. Crisp Screen-Space UI Overlays (Subtle Shelf Badges, Floating Reactions & Hover Tooltip)
@@ -1794,7 +1873,7 @@
       ctx.restore();
     }
 
-    if (!reduced.matches || fishFoods.length > 0 || Math.abs(targetTime - displayTime) > 0.001 || floatHints.length > 0) {
+    if (!reduced.matches || (roomAwakened && sceneMix < 1) || fishFoods.length > 0 || Math.abs(targetTime - displayTime) > 0.001 || floatHints.length > 0) {
       animFrame = requestAnimationFrame(renderFrame);
     }
   }
@@ -1868,6 +1947,15 @@
 
   window.studyRoom = {
     setLanguage(l) { lang = l; schedule(); },
+    awakenRoom() {
+      if (roomAwakened) return;
+      roomAwakened = true;
+      transformationStarted = performance.now();
+      hoveredHit = null;
+      canvas.style.cursor = 'default';
+      schedule();
+    },
+    isAwakened() { return roomAwakened; },
     setBookOpen(open, bookKey = null) {
       bookOpen = Boolean(open);
       activeBookKey = open ? bookKey : null;

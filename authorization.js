@@ -386,7 +386,9 @@ function updateMusicBarUI() {
 
 function renderDeskGuide() {
   deskGuideButton.hidden = isBookOpen;
-  deskGuideButton.setAttribute('aria-label', t('Open the introduction on the desk', '打开桌上的作品导读'));
+  deskGuideButton.setAttribute('aria-label', window.studyRoom?.isAwakened()
+    ? t('Open the archive index', '打开档案索引')
+    : t('Open the introduction on the desk', '打开桌上的作品导读'));
   select('guideKind').textContent = t('Introduction', '作品导读');
   select('guideTitle').textContent = t('The Next Word', '下一句话');
   select('guidePremise').textContent = t(
@@ -399,10 +401,11 @@ function renderDeskGuide() {
     ' 数据集和公开文献。每本书都把不同人的话编排在一起。后来出现的 AI 独白是为这件作品创作的。'
   );
   select('guideHow').textContent = t('How to read', '怎样阅读');
-  select('guideChoose').textContent = t(
-    'Each shelf area is a stage. Left upper and lower shelves are I and III. On the right, read from top to bottom for II, IV and V. Open any book for ten questions.',
-    '每个书架区域对应一个阶段。左侧上、下方分别是 I 和 III，右侧从上到下是 II、IV 和 V。打开任意一本书，阅读该阶段的十个问题。'
-  );
+  select('guideChoose').textContent = window.studyRoom?.isAwakened()
+    ? t('Each rack area is a stage. The left rack holds I and III; the right holds II, IV and V from top to bottom. Open an archive for ten questions.',
+        '每个机柜区域对应一个阶段。左侧上、下方分别是 I 和 III，右侧从上到下是 II、IV 和 V。打开档案，阅读该阶段的十个问题。')
+    : t('Each shelf area is a stage. Left upper and lower shelves are I and III. On the right, read from top to bottom for II, IV and V. Open any book for ten questions.',
+        '每个书架区域对应一个阶段。左侧上、下方分别是 I 和 III，右侧从上到下是 II、IV 和 V。打开任意一本书，阅读该阶段的十个问题。');
   select('guideTurn').textContent = t(
     'Tap a page edge to turn it. You can also swipe left or right, or use the arrow keys.',
     '点书页边缘翻页，也可以左右轻扫，或使用键盘的左右方向键。'
@@ -422,10 +425,14 @@ function renderInterface() {
   select('language').textContent = t('中文', 'EN');
   select('language').setAttribute('aria-label', t('切换至中文', 'Switch to English'));
   renderDeskGuide();
-  returnShelfBtn.textContent = t('← Return Book to Shelf', '← 合上并放回书架');
+  returnShelfBtn.textContent = window.studyRoom?.isAwakened()
+    ? t('← Return to archive', '← 返回档案')
+    : t('← Return Book to Shelf', '← 合上并放回书架');
   roomHint.textContent = isBookOpen
     ? t(`${currentVolume.titleEn} · Return this book to choose another`, `正在阅读：${currentVolume.titleZh}（放回书架后可选择另一本）`)
-    : t('Choose any book on the shelves · Each area holds a different stage', '点击书架上的任意一本书 · 每个区域对应不同阶段');
+    : window.studyRoom?.isAwakened()
+      ? t('Choose an archive on either rack · Open INDEX for the guide', '点击两侧机柜选择档案 · 点击 INDEX 查看导读')
+      : t('Choose any book on the shelves · Each area holds a different stage', '点击书架上的任意一本书 · 每个区域对应不同阶段');
   select('navigation').textContent = t(
     'Click page edges  ·  Arrow keys  ·  Mouse wheel  ·  [Esc] Return to shelf',
     '点击书页边缘翻页  ·  方向键  ·  滚轮  ·  [Esc] 放回书架换书'
@@ -448,7 +455,7 @@ function render(options = {}) {
   const chIdx = chapterIndexForPage(group);
   const progress = (currentVolume.id - 1 + group / (totalPages - 1)) / 5;
 
-  document.body.classList.toggle('mechanical', secondPass);
+  document.body.classList.toggle('mechanical', secondPass || Boolean(window.studyRoom?.isAwakened()));
   if (window.studyRoom) {
     window.studyRoom.setTimeState({
       progress,
@@ -718,9 +725,35 @@ function finish() {
   writeLine(0);
 }
 
+function scatterPageFragments(reduced) {
+  if (reduced || typeof book.animate !== 'function') return;
+  const layer = create('div', 'page-fragments');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.inert = true;
+  const symbols = ['0', '1', '·', '∕', '—', '▮'];
+  for (let i = 0; i < 56; i++) {
+    const fragment = create('span', 'page-fragment', symbols[i % symbols.length]);
+    const x = 42 + ((i * 37) % 42);
+    const y = 14 + ((i * 53) % 70);
+    fragment.style.left = x + '%';
+    fragment.style.top = y + '%';
+    layer.append(fragment);
+    fragment.animate([
+      { opacity: 0, transform: 'translate(0, 0) scale(.6)' },
+      { opacity: .9, offset: .22 },
+      { opacity: 0, transform: `translate(${((i * 47) % 320) - 160}px, ${-80 - ((i * 29) % 160)}px) rotate(${((i * 31) % 90) - 45}deg) scale(.7)` }
+    ], { duration: 1500 + (i % 6) * 130, delay: (i % 9) * 65, easing: 'ease-out', fill: 'forwards' });
+  }
+  book.append(layer);
+  setTimeout(() => layer.remove(), 2900);
+}
+
 /* Rapid V1 flying page-rewind ("哗啦啦飞页") + background window & digital desk clock time-rewind! */
 function rewind() {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.studyRoom?.awakenRoom();
+  document.body.classList.add('awakened');
+  scatterPageFragments(reduced);
 
   function resetToSecondPass() {
     group = 0;
