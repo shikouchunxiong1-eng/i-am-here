@@ -273,8 +273,8 @@
     const noteY = deskY + 16;
 
     // Vintage pixel radio/music player on Right Bookcase shelf Row 3 (yOff + 171)
-    const radioX = pw - caseW + 12;
-    const radioY = yOff + 154;
+    const radioX = pw - caseW + 8;
+    const radioY = yOff + 131;
 
     return {
       tWide, caseW, deskY,
@@ -285,7 +285,7 @@
       cat: { cx: catX, cy: catY },
       clock: { x: clockX, y: clockY, w: 22, h: 26 },
       notebook: { x: noteX, y: noteY, w: 38, h: 39 },
-      radio: { x: radioX, y: radioY, w: 28, h: 17 }
+      radio: { x: radioX, y: radioY, w: 33, h: 40 }
     };
   }
 
@@ -551,8 +551,8 @@
         y: L.radio.y - 3,
         w: L.radio.w + 4,
         h: L.radio.h + 5,
-        labelEn: 'Record player · Click to play or pause',
-        labelZh: '唱片机 · 点击播放或暂停音乐'
+        labelEn: 'Gramophone · Click to play or pause',
+        labelZh: '留声机 · 点击播放或暂停音乐'
       }
     );
     return zones;
@@ -1015,21 +1015,35 @@
     const { radio } = L;
     const playing = window.studyAudio && window.studyAudio.isPlaying();
     const radioHover = !bookOpen && hoveredHit && hoveredHit.id === 'player';
-    // A small turntable with a vinyl disc, spindle and articulated tonearm.
-    px(radio.x, radio.y + 3, radio.w, radio.h - 3, '#35241d');
-    px(radio.x + 1, radio.y + 3, radio.w - 2, radio.h - 5, radioHover ? '#a77856' : '#855940');
-    px(radio.x + 2, radio.y + 4, radio.w - 4, 9, '#b89772');
-    pxOval(radio.x + 12, radio.y + 8, 8, 5, '#292728', '#171516');
-    pxOval(radio.x + 12, radio.y + 8, 5, 3, '#424042');
-    pxOval(radio.x + 12, radio.y + 8, 2, 1, '#c5805c');
-    dot(radio.x + 12, radio.y + 8, '#eddbb8');
-    px(radio.x + 22, radio.y + 5, 2, 2, '#2a211c');
-    pxLine(radio.x + 23, radio.y + 6, radio.x + (playing ? 17 : 23), radio.y + 10, '#e8d5b3');
-    px(radio.x + 3, radio.y + 14, 3, 1, playing ? '#d9c07a' : '#614838');
-    if (playing) {
-      const phase = Math.floor(time * 3) % 4;
-      dot(radio.x + 10 + phase, radio.y + 6, '#c6b79f');
-    }
+    // Ornate wooden cabinet, turntable and flared brass horn.
+    const x = radio.x, y = radio.y;
+    const gold = radioHover ? '#ffe5a3' : '#d8ab69';
+    // Curved horn neck and elbow behind the record.
+    pxLine(x + 21, y + 32, x + 21, y + 21, '#3c281f', 3);
+    pxLine(x + 21, y + 32, x + 21, y + 21, '#b9894e');
+    pxLine(x + 21, y + 21, x + 15, y + 16, '#3c281f', 3);
+    pxLine(x + 21, y + 21, x + 15, y + 16, gold);
+    // Broad bell with a shaded, oval opening.
+    pxPoly([[15+x,16+y],[11+x,16+y],[7+x,13+y],[4+x,9+y],
+      [2+x,4+y],[14+x,2+y],[17+x,7+y],[18+x,12+y]], '#ad783e', '#513520');
+    pxPoly([[x+4,y+7],[x+7,y+12],[x+12,y+15],[x+15,y+15],
+      [x+11,y+10],[x+9,y+4]], '#e4b870');
+    pxOval(x + 8, y + 4, 7, 3, '#d8a85f', '#5a3a22');
+    pxOval(x + 8, y + 4, 4, 1, '#7b4e29');
+    pxLine(x + 3, y + 3, x + 10, y + 1, '#ffe0a0');
+    // Record, stylus and stepped mahogany cabinet.
+    px(x + 3, y + 29, 26, 2, '#34211b');
+    pxOval(x + 15, y + 29, 10, 3, '#262324', '#171516');
+    pxOval(x + 15, y + 29, 3, 1, '#d1a063');
+    if (playing) dot(x + 11 + Math.floor(time * 3) % 7, y + 28, '#cfc4ad');
+    pxLine(x + 22, y + 24, x + (playing ? 17 : 23), y + 28, gold);
+    px(x + 1, y + 31, 30, 2, '#38241b');
+    px(x + 2, y + 33, 28, 6, radioHover ? '#a77856' : '#7a4b35');
+    px(x + 3, y + 34, 26, 1, '#bc8b60');
+    px(x + 4, y + 37, 24, 1, '#4b3022');
+    px(x + 11, y + 35, 10, 1, '#d5a45e');
+    px(x + 3, y + 39, 3, 1, '#3a251c');
+    px(x + 27, y + 39, 3, 1, '#3a251c');
     // Tiny framed picture on far right of Row 3
     if (pw - 22 > radio.x + radio.w + 26) {
       px(pw - 21, rr3 - 15, 13, 15, '#6b4432');
@@ -1728,17 +1742,21 @@
       const y1 = cyCover - lineStep * 0.5;
       const y2 = cyCover + lineStep * 0.5;
       const maxW = (spineW - 9) * pixelScale;
+      const textWidth = Math.max(ctx.measureText('Intro').width, ctx.measureText('duction').width);
+      const scaleX = Math.min(1, maxW / textWidth);
+      ctx.translate(cxCover, 0);
+      ctx.scale(scaleX, 1);
       ctx.fillStyle = 'rgba(24, 18, 16, 0.62)';
-      ctx.fillText('Intro', cxCover + 1, y1 + 1, maxW);
-      ctx.fillText('duction', cxCover + 1, y2 + 1, maxW);
+      ctx.fillText('Intro', 1, y1 + 1);
+      ctx.fillText('duction', 1, y2 + 1);
       ctx.fillStyle = '#faecc8';
       ctx.strokeStyle = '#faecc8';
       ctx.lineWidth = Math.max(0.8, pixelScale * 0.20);
       ctx.lineJoin = 'round';
-      ctx.strokeText('Intro', cxCover, y1, maxW);
-      ctx.strokeText('duction', cxCover, y2, maxW);
-      ctx.fillText('Intro', cxCover, y1, maxW);
-      ctx.fillText('duction', cxCover, y2, maxW);
+      ctx.strokeText('Intro', 0, y1);
+      ctx.strokeText('duction', 0, y2);
+      ctx.fillText('Intro', 0, y1);
+      ctx.fillText('duction', 0, y2);
       ctx.restore();
     }
 

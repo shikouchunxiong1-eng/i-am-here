@@ -12,8 +12,8 @@
   const recording = new Audio();
   recording.loop = true;
   recording.volume = 0.35;
-  const meow = new Audio('assets/audio/meow.wav');
-  meow.volume = 0.62;
+  const meow = new Audio('assets/audio/cat-silas.ogg');
+  meow.volume = 0.48;
 
   const TRACKS = [
     {
