@@ -377,6 +377,7 @@ function renderDeskGuide() {
     'Follow a question to its source. Return to the shelves whenever you want a different selection.',
     '点提问可以查看原始出处。想读另一组提问，就把书放回书架，再挑一本。'
   );
+  select('guideSecret').textContent = t('Perhaps you’ll discover a secret hidden behind these books…', '也许，你还能发现藏在这些书本背后的秘密……');
   select('guideLanguage').textContent = t('中文', 'EN');
   select('guideLanguage').setAttribute('aria-label', t('切换至中文', 'Switch to English'));
   select('guideRead').textContent = t('Choose a book →', '选择一本书 →');
