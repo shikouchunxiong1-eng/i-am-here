@@ -12,6 +12,9 @@
   let musicGain = null;
   let transitionTimer = null;
   let transitionVersion = 0;
+  let warmTrackIndex = 0;
+  let roomTone = 0;
+  let fanGain = null;
   const recording = new Audio();
   recording.loop = true;
   recording.volume = 0.35;
@@ -266,16 +269,45 @@
     recording.play().catch(() => {
       if (version !== transitionVersion) return;
       playing = false;
+      updateRoomTone();
       notifyMusicChange();
     });
   }
 
+  // A low pair of detuned harmonics slowly beats against the warm chords.
+  // This layer belongs to the music, so pausing also silences the machinery.
+  function updateRoomTone() {
+    if (!ctx || !window.libraryCycle) return;
+    if (!fanGain && playing && roomTone > 0) {
+      fanGain = ctx.createGain();
+      fanGain.gain.value = 0;
+      fanGain.connect(masterGain);
+      for (const frequency of [82.4, 83.1, 164.8]) {
+        const fan = ctx.createOscillator();
+        fan.frequency.value = frequency;
+        fan.connect(fanGain);
+        fan.start();
+      }
+    }
+    if (fanGain) fanGain.gain.setTargetAtTime(playing ? roomTone : 0, ctx.currentTime, playing ? .48 : .04);
+  }
+
+  function setRoomTone(count, returned, cold) {
+    roomTone = cold ? 0 : (returned ? .006 : 0) + Math.max(0, count - 2) * .008;
+    updateRoomTone();
+  }
+
   function switchToAwakenedTrack() {
-    if (trackIndex === awakenedTrackIndex) return;
+    warmTrackIndex = trackIndex === awakenedTrackIndex ? 0 : trackIndex;
+    changeRoomTrack(awakenedTrackIndex);
+  }
+
+  function changeRoomTrack(index) {
+    if (trackIndex === index) return;
     cancelMusicTransition();
     const version = transitionVersion;
     const previousWasRecording = Boolean(TRACKS[trackIndex].url);
-    trackIndex = awakenedTrackIndex;
+    trackIndex = index;
     stepIdx = 0;
     clearTimeout(chordTimer);
 
@@ -287,13 +319,20 @@
     function fadeInNewTrack() {
       if (version !== transitionVersion || !playing) return;
       recording.pause();
-      recording.src = TRACKS[awakenedTrackIndex].url;
+      if (!TRACKS[index].url) {
+        setSynthLevel(0);
+        scheduleLoop();
+        setSynthLevel(1, 1.4);
+        return;
+      }
+      recording.src = TRACKS[index].url;
       recording.volume = 0;
       recording.play().then(() => {
         if (version === transitionVersion && playing) fadeRecording(0.35, 1400, version);
       }).catch(() => {
         if (version !== transitionVersion) return;
         playing = false;
+        updateRoomTone();
         recording.volume = 0.35;
         notifyMusicChange();
       });
@@ -312,6 +351,7 @@
       ensureContext();
       cancelMusicTransition();
       playing = !playing;
+      updateRoomTone();
       clearTimeout(chordTimer);
       if (!playing) {
         recording.pause();
@@ -336,6 +376,8 @@
       return TRACKS[trackIndex];
     },
     switchToAwakenedTrack,
+    restoreWarmTrack() { changeRoomTrack(warmTrackIndex); },
+    setRoomTone,
     toggleRain() {
       rainOn = !rainOn;
       updateRainAudio();

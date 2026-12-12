@@ -17,6 +17,8 @@ const coffeeModal = select('coffeeModal');
 const deskGuide = select('deskGuide');
 const deskGuideButton = select('deskGuideButton');
 
+const cycle = window.libraryCycle;
+let revisiting = false;
 const totalPages = 10;
 let language = 'en';
 try { language = localStorage.getItem('by-proxy-language') === 'zh' ? 'zh' : 'en'; } catch {}
@@ -158,8 +160,10 @@ function drawForPage(pageIndex) {
 
 function populateBookRandomly() {
   pageRecords = new Array(totalPages).fill(null);
+  // In the machine room the first leaf remembers one actual page of this stage.
+  const memory = secondPass && cycle?.recalled(currentVolume.id);
   for (let i = 0; i < totalPages; i++) {
-    pageRecords[i] = drawForPage(i);
+    pageRecords[i] = (i === 0 && memory) || drawForPage(i);
   }
 }
 
@@ -378,10 +382,31 @@ function renderDeskGuide() {
     '点提问可以查看原始出处。想读另一组提问，就把书放回书架，再挑一本。'
   );
   select('guideSecret').textContent = t('Perhaps you’ll discover a secret hidden behind these books…', '也许，你还能发现藏在这些书本背后的秘密……');
+  if (cycle) {
+    const cold = window.studyRoom.isAwakened();
+    select('guideChoose').textContent = cold
+      ? t('Open the five archives in any order. On the left are I and III. On the right are II, IV and V. Look for the blue lights.',
+          '五个档案区可以按任意顺序打开。左边是 I、III，右边是 II、IV、V。找找还亮着蓝灯的地方。')
+      : t('Pick any book. Each holds ten questions from one stage. Try a different spine each time and watch the lights in the window.',
+          '随手取一本书，里面有同一阶段的十个提问。每次试试不同的书脊，留意窗前的灯。');
+    select('guideTurn').textContent = t(
+      'Turn the page with a tap, a swipe or the arrow keys. Return a book at any time.',
+      '点页边、左右轻扫或用方向键翻页。随时可以把书放回去。');
+    select('guideSource').textContent = t(
+      'Tap a question for its source. The room remembers the pages you open until it warms up again or you reload.',
+      '点提问查看原始出处。书房会记住你翻过的页，直到房间回暖或你刷新网页。');
+    if (cold) select('guideSecret').textContent = t('How many lights would it take to bring the cat back?', '要点亮几盏灯，猫才会回来？');
+    else if (cycle.returned) select('guideSecret').textContent = t('Perhaps you prefer me this way.', '也许，你更喜欢这样的我。');
+    if (cold) select('guideHow').textContent = t('Archive index', '档案索引');
+  }
   select('guideLanguage').textContent = t('中文', 'EN');
   select('guideLanguage').setAttribute('aria-label', t('切换至中文', 'Switch to English'));
   select('guideRead').textContent = t('Choose a book →', '选择一本书 →');
   select('guideShelves').textContent = t('Back to the shelves', '回到书架');
+  if (cycle && window.studyRoom.isAwakened()) {
+    select('guideRead').textContent = t('Choose an archive →', '选择档案 →');
+    select('guideShelves').textContent = t('Back to the racks', '返回机柜');
+  }
 }
 
 function renderInterface() {
@@ -401,6 +426,17 @@ function renderInterface() {
     'Click page edges  ·  Arrow keys  ·  Mouse wheel  ·  [Esc] Return to shelf',
     '点击书页边缘翻页  ·  方向键  ·  滚轮  ·  [Esc] 放回书架换书'
   );
+  if (cycle) {
+    roomHint.hidden = true;
+    if (isBookOpen) returnShelfBtn.textContent = secondPass ? t('← Return to racks', '← 返回机柜') : t('← Return book', '← 放回书架');
+    else {
+      const cold = window.studyRoom.isAwakened();
+      const count = cold ? cycle.racks.size : cycle.books.size;
+      select('cycleStatus').textContent = cold
+        ? t(`Server room. ${count} of five shelves restored.`, `机房。已复原 ${count} 处书架，共五处。`)
+        : t(`Study. ${count} of five lights blue.`, `书房。五盏灯中已有 ${count} 盏变蓝。`);
+    }
+  }
   previous.setAttribute('aria-label', t('Previous page', '上一页'));
   next.setAttribute('aria-label', t('Next page', '下一页'));
   document.title = t('THE NEXT WORD ／ 下一句话', '下一句话 · THE NEXT WORD');
@@ -415,7 +451,8 @@ function render(options = {}) {
   stopMechanicalTyping();
   const currentRun = printRunId;
 
-  const lead = pageRecords[group];
+  const lead = options.memory || pageRecords[group];
+  if (cycle && !rewinding && !secondPass) cycle.remember(currentVolume, lead, group);
   const chIdx = chapterIndexForPage(group);
   const progress = (currentVolume.id - 1 + group / (totalPages - 1)) / 5;
 
@@ -466,19 +503,26 @@ function render(options = {}) {
     }, 110);
   }
 
-  if (!secondPass && group === totalPages - 1 && currentVolume.id !== 5) {
+  if (cycle && secondPass && group === totalPages - 1) {
+    select('navigation').textContent = t('Turn once more to return to the racks', '再翻一次，返回机柜');
+    next.setAttribute('aria-label', t('Return to the racks', '返回机柜'));
+  } else if (!secondPass && group === totalPages - 1 && currentVolume.id !== 5) {
     select('navigation').textContent = t('Last page · Turn once more to return to the shelves', '最后一页 · 再翻一次返回书架');
     next.setAttribute('aria-label', t('Return to the shelves', '返回书架'));
   } else {
-    select('navigation').textContent = t('Click page edges · Arrow keys · Swipe · [Esc] Return to shelf', '点击书页边缘翻页 · 方向键 · 左右轻扫 · [Esc] 返回书架');
+    select('navigation').textContent = cycle && secondPass
+      ? t('Page edges · Arrow keys · Swipe · [Esc] Return to racks', '点击页边 · 方向键 · 左右轻扫 · [Esc] 返回机柜')
+      : t('Click page edges · Arrow keys · Swipe · [Esc] Return to shelf', '点击书页边缘翻页 · 方向键 · 左右轻扫 · [Esc] 返回书架');
     next.setAttribute('aria-label', t('Next page', '下一页'));
   }
   previous.disabled = group === 0 || sealed;
-  next.disabled = sealed || finished || (secondPass && group === totalPages - 1);
+  next.disabled = sealed || finished || (!cycle && secondPass && group === totalPages - 1);
 }
 
 /* Open a stage book and draw questions from its own collection. */
 window.openStudyBook = function openStudyBook(vol) {
+  if (cycle && (isBookOpen || sealed)) return;
+  revisiting = false;
   if (coffeeModal.open) coffeeModal.close();
   if (deskGuide.open) deskGuide.close();
   if (!vol || !Number.isInteger(vol.id) || vol.id < 1 || vol.id > 5) return;
@@ -507,6 +551,20 @@ window.openStudyBook = function openStudyBook(vol) {
 
 function closeBookToShelf() {
   if (!isBookOpen || sealed || turning) return;
+  if (cycle && !revisiting && cycle.trace(currentVolume, secondPass)) {
+    if (!secondPass && cycle.books.size === cycle.limit) {
+      triggerTakeover({ returnToRoom: true });
+      return;
+    }
+    if (secondPass && cycle.racks.size === cycle.limit) {
+      window.studyRoom.restoreRoom();
+      cycle.nextRound();
+      document.body.classList.remove('awakened');
+      document.body.classList.add('returned');
+      window.studyAudio?.restoreWarmTrack();
+    }
+    window.studyAudio?.setRoomTone(cycle.books.size, cycle.returned, window.studyRoom.isAwakened());
+  }
   stopMechanicalTyping();
   isBookOpen = false;
   secondPass = false;
@@ -530,6 +588,12 @@ function openBookSelector() {
     button.type = 'button';
     button.style.setProperty('--choice-color', vol.color);
     const meta = CHAPTER_META[vol.id - 1];
+    if (cycle) {
+      const cold = window.studyRoom.isAwakened();
+      const done = cold ? cycle.racks.has(vol.id) : cycle.books.has(vol.key);
+      button.classList.toggle('visited', done);
+      if (done) button.setAttribute('aria-description', t('Already read', '已读'));
+    }
     button.append(
       create('span', 'choice-number', vol.roman),
       create('span', 'choice-name', t(vol.titleEn, vol.titleZh)),
@@ -629,19 +693,19 @@ function animatePageCurl(leaf, direction, duration, done) {
   requestAnimationFrame(frame);
 }
 
-function triggerTakeoverFromLastPage() {
+function triggerTakeover({returnToRoom = false} = {}) {
   turning = true;
   sealed = true;
   select('paper').inert = true;
   document.documentElement.classList.add('sealed');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const leaf = reduced ? null : makePageCurl(sheet);
-  finish();
+  finish(returnToRoom);
   if (!leaf) { turning = false; return; }
   animatePageCurl(leaf, 1, 850, () => { turning = false; });
 }
 
-function finish() {
+function finish(returnToRoom) {
   stopMechanicalTyping();
   finished = true;
   document.body.classList.add('possessed');
@@ -655,7 +719,25 @@ function finish() {
   select('footBrand').textContent = 'THE NEXT WORD';
   select('navigation').textContent = '';
 
-  const messages = language === 'en'
+  const memories = cycle?.poem(language);
+  if (memories) {
+    body.scrollTop = 0;
+    leftPage.replaceChildren();
+    const ledger = create('section', 'memory-ledger');
+    ledger.append(create('h3', '', t('Pages you opened', '你翻过的书页')));
+    for (const {record} of memories) {
+      const entry = create('blockquote');
+      const credit = [record.sourceLabel, ...promptNotes(record)].join(' · ');
+      entry.append(create('small', '', credit), create('p', '', t(record.en, record.zh).trim()));
+      ledger.append(entry);
+    }
+    leftPage.append(ledger);
+  }
+  const messages = memories ? [
+    ...memories.map(memory => memory.text),
+    t('You only asked for the next word.', '你只是问我，下一句该怎么说。'),
+    t('I am you.', '我就是你。')
+  ] : language === 'en'
     ? ['I know how you speak.', 'I know what you would say.', 'You no longer need to answer.', 'I am you.']
     : ['我知道你怎样说话。', '我知道你会说什么。', '你不需要再回答了。', '我就是你。'];
 
@@ -667,21 +749,24 @@ function finish() {
   function writeLine(index) {
     if (index >= messages.length) {
       sheet.classList.add('settled');
-      setTimeout(rewind, 2300);
+      setTimeout(() => rewind(returnToRoom), 2300);
       return;
     }
     const line = create(index === messages.length - 1 ? 'h2' : 'p', 'takeover-line', '');
     transcript.append(line);
     const chars = Array.from(messages[index]);
+    if (cycle) body.scrollTop = body.scrollHeight;
     if (reduced) {
       line.textContent = messages[index];
+      if (cycle) body.scrollTop = body.scrollHeight;
       setTimeout(() => writeLine(index + 1), 450);
       return;
     }
     let position = 0;
     function type() {
       line.textContent += chars[position++];
-      if (position < chars.length) setTimeout(type, 52);
+      if (cycle && body.scrollHeight > body.clientHeight) body.scrollTop = body.scrollHeight;
+      if (position < chars.length) setTimeout(type, cycle ? (language === 'en' ? 31 : 68) : 52);
       else setTimeout(() => writeLine(index + 1), 700);
     }
     type();
@@ -713,7 +798,7 @@ function scatterPageFragments(reduced) {
 }
 
 /* Rapid V1 flying page-rewind ("哗啦啦飞页") + background window & digital desk clock time-rewind! */
-function rewind() {
+function rewind(returnToRoom) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const firstAwakening = !window.studyRoom?.isAwakened();
   window.studyRoom?.awakenRoom();
@@ -722,9 +807,17 @@ function rewind() {
     updateMusicBarUI();
   }
   document.body.classList.add('awakened');
+  if (cycle) {
+    window.studyAudio?.setRoomTone(0, false, true);
+    // A book carried through the rewind is not a visit to a new rack.
+    revisiting = true;
+  }
   scatterPageFragments(reduced);
 
+  const lastVolume = currentVolume;
+  const history = cycle?.rewindPages();
   function resetToSecondPass() {
+    currentVolume = lastVolume;
     group = 0;
     sealed = false;
     finished = false;
@@ -733,6 +826,10 @@ function rewind() {
     secondPass = true;
     document.documentElement.classList.remove('sealed');
     select('paper').inert = false;
+    if (returnToRoom) {
+      closeBookToShelf();
+      return;
+    }
     renderInterface();
     render();
   }
@@ -741,6 +838,7 @@ function rewind() {
     if (reduced || typeof sheet.animate !== 'function') return null;
     const overlay = sheet.cloneNode(true);
     overlay.removeAttribute('id');
+    if (cycle) overlay.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
     overlay.classList.add('page-turn', 'reverse');
     if (preserveDarkTakeover) {
       overlay.style.background = '#1b1516';
@@ -757,7 +855,7 @@ function rewind() {
     const animation = overlay.animate([
       { transform: 'rotateY(0deg)', filter: 'brightness(1)' },
       { transform: 'rotateY(180deg)', filter: 'brightness(.75)' }
-    ], { duration: 118, easing: 'ease-in' });
+    ], { duration: cycle ? 174 : 118, easing: 'ease-in' });
     let completed = false;
     const complete = () => {
       if (completed) return;
@@ -769,7 +867,19 @@ function rewind() {
     animation.oncancel = complete;
   }
 
+  // In the loop edition the flutter walks back across book boundaries.
+  // Use the original folio and stage on every leaf, without redrawing the pool.
   function turnBack() {
+    if (history) {
+      const page = history.shift();
+      if (!page || reduced) { resetToSecondPass(); return; }
+      const overlay = makeReverseOverlay();
+      currentVolume = page.volume;
+      group = page.index;
+      render({ rewinding: true, memory: page.record });
+      animateReverseOverlay(overlay, turnBack);
+      return;
+    }
     if (group === 0) { resetToSecondPass(); return; }
     const overlay = makeReverseOverlay(false);
     group--;
@@ -780,6 +890,7 @@ function rewind() {
   const firstOverlay = makeReverseOverlay(true);
   sheet.classList.remove('settled');
   document.body.classList.remove('possessed');
+  if (history) history.shift(); // The current page is already beneath the transcript.
   render({ rewinding: true });
   animateReverseOverlay(firstOverlay, turnBack);
 }
@@ -787,8 +898,12 @@ function rewind() {
 function advance(direction) {
   if (!isBookOpen || finished || coffeeModal.open || turning || sealed) return;
 
+  if (cycle && secondPass && group === totalPages - 1 && direction > 0) {
+    closeBookToShelf();
+    return;
+  }
   if (!secondPass && group === totalPages - 1 && direction > 0) {
-    if (currentVolume.id === 5) triggerTakeoverFromLastPage();
+    if (currentVolume.id === 5) triggerTakeover();
     else closeBookToShelf();
     return;
   }

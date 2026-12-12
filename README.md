@@ -13,3 +13,11 @@ The second-pass voice, chapter notes and fictional profile are authored elements
 The project incorporates selected conversations from [WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M), published by Ai2 under [ODC Attribution 1.0](https://opendatacommons.org/licenses/by/1-0/). The older exploratory CSV files document experiments with the [SearchEnginesBookmarklet](https://medialab.github.io/SearchEnginesBookmarklet/), [Search Image Tagger](https://internetpoetics.neocities.org/search-image-tagger/) and [CSV Text Explorer](https://internetpoetics.neocities.org/csv-text-explorer/).
 
 Project concept and direction by the student; coding and editing assistance from Gemini and OpenAI Codex.
+
+## Experimental loop edition
+
+Open [the loop edition](https://shikouchunxiong1-eng.github.io/i-am-here/cycle/) to try a separate reading path. The original site at the root keeps its single awakening. The Git tag `before-library-cycle` preserves the full pre-experiment revision.
+
+In the experiment, return five distinct books in any order, or finish one Identity volume. The lamps record each return. The fictional voice recomposes up to three memories from pages actually opened. The echoes in `cycle/memory.js` are original writing keyed to the source rows, separate from both the quoted prompts and the existing fictional replies. Opening a rack for a previously visited stage brings back one of those prompts. Returning all five different archives restores the room and clears the reading trail. The trail exists in this tab's memory only. Reloading starts a fresh visit.
+
+Run `node --test tests/library-cycle.cjs` to check prompt coverage, the reading trail, and the return rules.

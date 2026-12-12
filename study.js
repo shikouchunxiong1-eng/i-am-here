@@ -38,6 +38,12 @@
   let roomAwakened = false;
   let transformationStarted = 0;
   let sceneMix = 0;
+  let restoring = false;
+  const cycle = window.libraryCycle;
+  const effects = window.makeCycleRoom?.({
+    ctx: pctx, px, line: pxLine, glow: drawPixelGlow,
+    bind: drawBinding, state: cycle, reduced
+  });
   let lampOn = true;
   let hoveredHit = null;
   let mousePx = { x: -999, y: -999 };
@@ -298,8 +304,9 @@
     };
 
     let extraIdx = 0;
+    const shelfCounts = new Map();
 
-    // Place 8 featured volumes first
+    // Place the featured volumes first
     const featured = FEATURED_SPECS.map(spec => {
       const innerStart = spec.shelf === 'L' ? 6 : (pw - caseW + 6);
       const innerSpan = caseW - 14 - spec.w;
@@ -329,8 +336,11 @@
         ? (row >= 2 ? 3 : 1)
         : (row < 1 ? 2 : row === 1 ? 4 : 5);
       const stage = FEATURED_SPECS[stageId - 1];
+      const rowKey = props.shelf + (props.row ?? ('attic-' + (yOff - props.y - props.h)));
+      const ordinal = shelfCounts.get(rowKey) || 0;
+      shelfCounts.set(rowKey, ordinal + 1);
       shelfBooks.push({
-        key: 'folio-' + folioNum,
+        key: cycle ? rowKey + '-' + ordinal : 'folio-' + folioNum,
         featured: false,
         ...props,
         id: stage.id,
@@ -467,9 +477,9 @@
     return `${hh}:${mm}`;
   }
 
-  function getHitZones() {
+  function getHitZones(racks = roomAwakened) {
     const L = getLayout();
-    if (roomAwakened) {
+    if (racks) {
       const stages = shelfBooks.filter(b => b.featured).sort((a, b) => a.id - b.id);
       const rackHeight = fullPh * .78;
       const areas = [
@@ -746,6 +756,10 @@
 
     // Falling Pixel Snowflakes (gentle snowfall always; fuller wind-swept snow when Snow button active!)
     const snowWindOn = window.studyAudio && window.studyAudio.isRaining();
+    // A returned room occasionally holds its breath, then the snow resumes.
+    if (cycle?.returned && !roomAwakened) {
+      time -= Math.floor(time / 7) * 1.15 + Math.max(0, time % 7 - 5.85);
+    }
     for (const sf of snowflakes) {
       if (sf.extraOnly && !snowWindOn) continue;
       const spd = snowWindOn ? sf.speedY * 1.85 : sf.speedY;
@@ -757,6 +771,7 @@
       px(fx, fy, sf.size, sf.size, sf.size > 1 ? 'rgba(240, 247, 255, 0.92)' : 'rgba(206, 224, 244, 0.78)');
     }
 
+    if (effects && !roomAwakened) effects.dataSnow(L, time);
     pctx.restore();
 
     // Lacy Pixel Frost / Ice Crystals around corners of each casement pane (matching reference!)
@@ -971,6 +986,7 @@
       for (let ay = yOff - 21; ay > 6; ay -= 46) {
         px(c.x + 4, ay, c.w - 8, 5, wTrim);
         px(c.x + 4, ay + 4, c.w - 8, 1, wEdge);
+        if (effects && !roomAwakened) effects.shelf(L, c.x + 4, ay, time);
 
       }
 
@@ -980,6 +996,7 @@
         px(c.x + 4, sy, c.w - 8, 5, wTrim);
         px(c.x + 4, sy, c.w - 8, 1, '#91634c');
         px(c.x + 4, sy + 4, c.w - 8, 1, wEdge);
+        if (effects && !roomAwakened) effects.shelf(L, c.x + 4, sy, time);
       }
 
       // Right bookcase lower drawers (matching reference bottom-right!)
@@ -1057,7 +1074,8 @@
       const isHovered = !bookOpen && hoveredHit && hoveredHit.id === b.key;
       const dy = isHovered ? -3 : 0;
 
-      drawBinding(b.x, b.y + dy, b, isHovered);
+      if (cycle?.books.has(b.key) && !roomAwakened) effects.slot(b, time, isHovered);
+      else drawBinding(b.x, b.y + dy, b, isHovered);
     }
 
     // Draped Warm Golden Fairy String Lights across top shelves & down inner wooden posts (1:1 from reference!)
@@ -1322,6 +1340,7 @@
 
     // Soft Pixel Steam Wisps rising into the warm lamp light!
     if (coffeeState.filled && tNight < 0.9) {
+      if (cycle?.returned) time = Math.floor((time % 3) * 5) / 5;
       const steamA = lerp(0.45, 0.16, tNight);
       for (let s = 0; s < 2; s++) {
         for (let py = 0; py < 16; py += 2) {
@@ -1339,7 +1358,10 @@
      ========================================================================== */
   function drawOrangeTabbyOnPlaidPillow(L, dt, time) {
     if (catState.petTimer > 0) catState.petTimer = Math.max(0, catState.petTimer - dt);
+    if (cycle?.returned) time %= 4;
     const happy = catState.petTimer > 0;
+    const uneasy = cycle && !roomAwakened && !happy &&
+      (cycle.books.size >= 4 || (cycle.returned && time < .62));
     const catHover = !bookOpen && hoveredHit && hoveredHit.id === 'cat';
     const { cx, cy } = L.cat;
     // Gentle 1-pixel sleeping breathing rhythm
@@ -1436,7 +1458,7 @@
 
     // 4) Plump Round Orange Tabby Head resting on paws!
     const hx = cx - 15, hy = cy - 4 + Math.round(breath * 0.5);
-    const twitch = happy ? Math.round(Math.sin(time * 13)) : 0;
+    const twitch = happy || uneasy ? Math.round(Math.sin(time * 13)) : 0;
 
     // Ears with warm apricot-pink inner fluff
     pxPoly([[hx - 14, hy - 5], [hx - 18, hy - 14 + twitch], [hx - 6, hy - 11]], cBase, cOut);
@@ -1475,7 +1497,12 @@
     dot(hx, hy + 5, '#965236');
 
     // Cozy angled sleeping eyes (matching reference cat's sweet tilted slumber!)
-    if (happy) {
+    if (uneasy) {
+      for (const dx of [-8, 4]) {
+        pxOval(hx + dx, hy, 2, 2, cycle.returned ? '#aaf9fb' : '#ffe2a3', '#5c2f1b');
+        px(hx + dx + Math.round(Math.sin(time*3)), hy - 1, 1, 3, '#1e2631');
+      }
+    } else if (happy) {
       px(hx - 9, hy, 4, 1, '#572b18');
       dot(hx - 10, hy + 1, '#572b18');
       dot(hx - 5, hy + 1, '#572b18');
@@ -1652,6 +1679,7 @@
 
     // 2. Central 4-Pane Frosted Winter Window + Falling Snow
     drawSnowyWindow(L, tNight, time);
+    if (effects && (roomAwakened || restoring)) effects.saveWindow(L);
 
     // 3. Flanking Fairy-Lit Bookcases + All Clickable Books & Shelf Radio
     drawBookcases(L, time);
@@ -1723,9 +1751,12 @@
       }
     }
 
-    if (roomAwakened) {
+    if (effects && !roomAwakened) effects.warm(L, time, pw, fullPh);
+    if (roomAwakened || restoring) {
       const elapsed = (ts - transformationStarted) / 1000;
-      sceneMix = reduced.matches ? 1 : Math.min(1, Math.max(0, elapsed / 2.8));
+      const fraction = reduced.matches ? 1 : clamp01(elapsed / 2.8);
+      sceneMix = restoring ? 1 - fraction : fraction;
+      if (restoring && fraction >= 1) restoring = false;
       const imageReady = dataCenterImage.complete && dataCenterImage.naturalWidth;
       pctx.save();
       pctx.imageSmoothingEnabled = false;
@@ -1773,7 +1804,11 @@
         pctx.fillText('INDEX', n.x + n.w / 2, n.y + n.h / 2 + 2);
       }
       pctx.restore();
+      if (effects && (roomAwakened || restoring)) {
+        effects.coldRoom(L, time, ts, getHitZones(true), bookOpen || restoring ? null : hoveredHit, sceneMix, restoring);
+      }
     }
+    effects?.lamps(L, time, roomAwakened, ts);
 
     // 7. Blit Low-Res Pixel Buffer onto High-DPI Screen Canvas with Nearest-Neighbor Scaling!
     const vw = window.innerWidth;
@@ -1873,7 +1908,7 @@
       ctx.restore();
     }
 
-    if (!reduced.matches || (roomAwakened && sceneMix < 1) || fishFoods.length > 0 || Math.abs(targetTime - displayTime) > 0.001 || floatHints.length > 0) {
+    if (!reduced.matches || restoring || (roomAwakened && sceneMix < 1) || fishFoods.length > 0 || Math.abs(targetTime - displayTime) > 0.001 || floatHints.length > 0) {
       animFrame = requestAnimationFrame(renderFrame);
     }
   }
@@ -1950,6 +1985,16 @@
     awakenRoom() {
       if (roomAwakened) return;
       roomAwakened = true;
+      restoring = false;
+      transformationStarted = performance.now();
+      hoveredHit = null;
+      canvas.style.cursor = 'default';
+      schedule();
+    },
+    restoreRoom() {
+      if (!cycle || !roomAwakened) return;
+      roomAwakened = false;
+      restoring = true;
       transformationStarted = performance.now();
       hoveredHit = null;
       canvas.style.cursor = 'default';
