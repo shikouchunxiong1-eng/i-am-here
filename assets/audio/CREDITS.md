@@ -1,6 +1,6 @@
 # Audio credits
 
-The music bar links each recording to its Wikimedia Commons source.
+The music bar links the four borrowed tracks to their Wikimedia Commons sources.
 
 - “Meow” by Dan Crosby (Dcrosby). CC BY-SA 3.0. https://commons.wikimedia.org/wiki/File:Meow.ogg · https://creativecommons.org/licenses/by-sa/3.0/
 - The loop edition uses an MP3 transcode of that recording (`cat-silas.mp3`) and two adaptations. `cat-pearl.mp3` adds pitch shifting, a synthesised voice, glass tones and delay. `cat-return.mp3` adds the same two glass tones to the original call. All three are available under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
@@ -11,3 +11,5 @@ The music bar links each recording to its Wikimedia Commons source.
 - “I Am a Robot” by Alexi Action. CC BY 3.0. Converted from Ogg Vorbis to MP3 for browser compatibility. https://commons.wikimedia.org/wiki/File:Alexi_Action_-_I_Am_a_Robot_(Dark_Synthwave).ogg · https://creativecommons.org/licenses/by/3.0/
 
 The first three tracks are synthesized in the browser.
+
+“A Light Left On” / “留着的灯” was composed and synthesized for the loop edition of THE NEXT WORD with assistance from OpenAI Codex. This one-minute piece uses no external samples. The two high notes recall the porcelain cat’s call. The last pair comes half a beat late.

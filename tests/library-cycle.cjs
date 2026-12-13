@@ -107,3 +107,46 @@ test('The eyes stay narrow through both colour changes and petting', () => {
     checkEyes('#299cff', 5);
   }
 });
+
+function audioVisit(loop = true) {
+  const window = loop ? { libraryCycle: visit().cycle } : {};
+  const document = new EventTarget();
+  // With no audio device the browser cannot start playback. Scene selection
+  // and the listener's preference must still work before the first gesture.
+  runInNewContext(readFileSync('audio.js', 'utf8'), {
+    window, document, Audio: class {}, Event, clearTimeout
+  });
+  return { audio: window.studyAudio, cycle: window.libraryCycle, document };
+}
+
+test('music starts enabled only in the loop edition and the last track stays hidden until return', () => {
+  assert.equal(audioVisit(false).audio.isPlaying(), false);
+  const { audio, cycle } = audioVisit();
+  assert.equal(audio.isPlaying(), true);
+  assert.match(audio.getTrack().en, /Midnight Study Desk/);
+  assert.match(audio.nextTrack(-1).en, /I Am a Robot/);
+  assert.match(audio.nextTrack().en, /Midnight Study Desk/);
+  audio.switchToAwakenedTrack();
+  assert.match(audio.getTrack().en, /I Am a Robot/);
+  cycle.nextRound();
+  audio.restoreWarmTrack();
+  assert.match(audio.getTrack().zh, /留着的灯/);
+  assert.equal(audio.isPlaying(), true);
+  assert.match(audio.nextTrack().en, /Midnight Study Desk/);
+  assert.match(audio.nextTrack(-1).en, /A Light Left On/);
+});
+
+test('a manual pause survives the awakening, the return and unrelated gestures', () => {
+  const { audio, cycle, document } = audioVisit();
+  assert.equal(audio.togglePlay(), false);
+  audio.switchToAwakenedTrack();
+  document.dispatchEvent(new Event('click'));
+  assert.equal(audio.isPlaying(), false);
+  cycle.nextRound();
+  audio.restoreWarmTrack();
+  document.dispatchEvent(new Event('keydown'));
+  assert.equal(audio.isPlaying(), false);
+  assert.equal(audio.spectrum(false), null);
+  assert.match(audio.getTrack().en, /A Light Left On/);
+  assert.equal(audio.togglePlay(), true);
+});

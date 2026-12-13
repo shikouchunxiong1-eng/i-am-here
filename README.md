@@ -23,3 +23,5 @@ In the experiment, return five distinct books in any order, or finish one Identi
 Run `node --test tests/library-cycle.cjs` to check prompt coverage, the reading trail, and the return rules.
 
 The loop edition also remembers small gestures. Tap the tabby, then touch the porcelain cat on the server console. When the study returns, the tabby keeps the machine’s blue eyes and the last two notes of its call. An automatic feeder repeats the last feeding position once, using a spot near the centre if you never fed the fish. A blue ribbon marks the volume corresponding to the last archive you returned. You can ignore it or choose another book. The feeding position and stage stay in this tab only until you reload.
+
+Music starts automatically in the loop edition, or on the first interaction if the browser requires one. The gramophone, the new stereo and the pause button share a single playback setting throughout the visit. The room shifts from the opening chords to “I Am a Robot” and returns with “A Light Left On”. The stereo’s five bars respond to the music and stay still when reduced motion is enabled. See [audio credits](assets/audio/CREDITS.md).

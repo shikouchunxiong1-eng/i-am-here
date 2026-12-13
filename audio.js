@@ -1,23 +1,26 @@
 /* Zero-dependency Web Audio Lofi synth player & cozy room micro-SFX. */
 (() => {
   let ctx = null;
-  let playing = false;
+  const loopEdition = Boolean(window.libraryCycle);
+  // Only the listener changes this preference. A suspended context is waiting
+  // for a gesture, and a scene change may select a track while still paused.
+  let playing = loopEdition;
   let rainOn = false;
   let trackIndex = 0;
-  let chordTimer = 0;
-  let stepIdx = 0;
   let rainNode = null;
   let rainGain = null;
   let masterGain = null;
   let musicGain = null;
-  let transitionTimer = null;
-  let transitionVersion = 0;
+  let analyser, bins;
+  let current = null;
+  let pending = null;
+  let resumeAt = 0;
+  let pausedBuffer = null;
+  let legacyFadeTimer;
+  const voices = new Set();
   let warmTrackIndex = 0;
   let roomTone = 0;
   let fanGain = null;
-  const recording = new Audio();
-  recording.loop = true;
-  recording.volume = 0.35;
   const meow = new Audio(window.libraryCycle ? 'assets/audio/cat-silas.mp3' : 'assets/audio/cat-silas.ogg');
   meow.volume = 0.48;
   const porcelain = window.libraryCycle && new Audio('assets/audio/cat-pearl.mp3');
@@ -88,6 +91,10 @@
     }
   ];
   const awakenedTrackIndex = TRACKS.length - 1;
+  const returnedTrackIndex = TRACKS.length;
+  if (loopEdition) {
+    TRACKS.push({en: '08 · A Light Left On', zh: '08 · 留着的灯', url: 'assets/audio/a-light-left-on.mp3'});
+  }
 
   function ensureContext() {
     if (!ctx) {
@@ -98,14 +105,25 @@
       masterGain.gain.value = 0.45;
       masterGain.connect(ctx.destination);
       musicGain = ctx.createGain();
-      musicGain.gain.value = 1;
       musicGain.connect(masterGain);
+      if (loopEdition) {
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        analyser.minDecibels = -83;
+        analyser.maxDecibels = -20;
+        bins = new Uint8Array(analyser.frequencyBinCount);
+        musicGain.connect(analyser);
+        ctx.addEventListener('statechange', () => {
+          if (playing && ctx.state === 'running' && current?.index !== trackIndex && !pending) startTrack();
+          notifyMusicChange();
+        });
+      }
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {});
     return ctx;
   }
 
-  function playWarmChord(freqs) {
+  function playWarmChord(freqs, output) {
     if (!ctx || !playing) return;
     const now = ctx.currentTime;
     freqs.forEach((f, idx) => {
@@ -124,20 +142,19 @@
 
       osc.connect(filter);
       filter.connect(g);
-      g.connect(musicGain);
+      g.connect(output);
       osc.start(now + idx * 0.035);
       osc.stop(now + 2.2);
     });
   }
 
-  function scheduleLoop() {
-    clearTimeout(chordTimer);
-    if (!playing) return;
-    const track = TRACKS[trackIndex];
-    const chord = track.chords[stepIdx % track.chords.length];
-    stepIdx++;
-    playWarmChord(chord);
-    chordTimer = setTimeout(scheduleLoop, track.tempoMs);
+  function scheduleLoop(voice) {
+    const track = TRACKS[voice.index];
+    if (ctx.state === 'running' || !loopEdition) {
+      playWarmChord(track.chords[voice.step % track.chords.length], voice.gain);
+      voice.step++;
+    }
+    voice.timer = setTimeout(() => scheduleLoop(voice), track.tempoMs);
   }
 
   function updateRainAudio() {
@@ -240,48 +257,132 @@
     osc.stop(now + 0.025);
   }
 
-  function setSynthLevel(level, seconds = 0) {
-    if (!ctx || !musicGain) return;
-    const gain = musicGain.gain;
-    gain.cancelScheduledValues(ctx.currentTime);
-    gain.setValueAtTime(gain.value, ctx.currentTime);
-    if (seconds) gain.linearRampToValueAtTime(level, ctx.currentTime + seconds);
-    else gain.setValueAtTime(level, ctx.currentTime);
-  }
-
-  function cancelMusicTransition() {
-    transitionVersion++;
-    clearTimeout(transitionTimer);
-    recording.volume = 0.35;
-    setSynthLevel(1);
-  }
-
   function notifyMusicChange() {
     document.dispatchEvent(new Event('study-music-change'));
   }
 
-  function fadeRecording(target, duration, version, done) {
-    const started = performance.now();
-    const initial = recording.volume;
-    function step() {
-      if (version !== transitionVersion) return;
-      const progress = Math.min(1, (performance.now() - started) / duration);
-      recording.volume = Math.max(0, Math.min(1, initial + (target - initial) * progress));
-      if (progress < 1) transitionTimer = setTimeout(step, 40);
-      else if (done) done();
-    }
-    step();
+  function spectrum(reduced) {
+    if (!analyser || !playing || !current || ctx.state !== 'running' || current.stream?.paused) return null;
+    if (reduced) return [2, 5, 7, 4, 2];
+    analyser.getByteFrequencyData(bins);
+    let start = 1;
+    return [150, 330, 550, 1000, 3200].map(hz => {
+      const end = Math.ceil(hz * analyser.fftSize / ctx.sampleRate);
+      let peak = 0;
+      while (start < end) peak = Math.max(peak, bins[start++]);
+      return 1 + Math.round(6 * peak / 255);
+    });
   }
 
-  function startRecording() {
-    recording.src = TRACKS[trackIndex].url;
-    const version = transitionVersion;
-    recording.play().catch(() => {
-      if (version !== transitionVersion) return;
-      playing = false;
-      updateRoomTone();
-      notifyMusicChange();
+  function stopVoice(voice) {
+    clearTimeout(voice.timer);
+    voice.source?.stop();
+    voice.stream?.pause();
+    voice.gain.disconnect();
+    voices.delete(voice);
+  }
+
+  function fadeOut(voice, seconds) {
+    clearTimeout(voice.timer);
+    const gain = voice.gain.gain;
+    const level = gain.value;
+    gain.cancelScheduledValues(ctx.currentTime);
+    gain.setValueAtTime(level, ctx.currentTime);
+    gain.linearRampToValueAtTime(0, ctx.currentTime + seconds);
+    voice.timer = setTimeout(() => stopVoice(voice), seconds * 1000 + 40);
+  }
+
+  // Stream the long optional recordings. The two automatic scene changes use
+  // buffer sources in the already unlocked context, even after a long rewind.
+  function streamTrack(voice, track) {
+    const el = voice.stream = new Audio();
+    el.loop = true;
+    el.src = track.url;
+    if (resumeAt) el.currentTime = resumeAt;
+    // A file opened directly has an opaque origin. Browsers can play local
+    // recordings, but will mute them if they are routed through Web Audio.
+    if (location.protocol === 'file:') el.volume = .35;
+    else ctx.createMediaElementSource(el).connect(voice.gain);
+    el.addEventListener('playing', notifyMusicChange);
+    el.play().catch(() => {
+      if (voice === current && playing) notifyMusicChange();
     });
+  }
+
+  async function startTrack(fade = .12) {
+    if (!playing || !ensureContext() || (loopEdition && ctx.state !== 'running')) return;
+    const index = trackIndex;
+    const track = TRACKS[index];
+    const request = pending = new AbortController();
+    let buffer = pausedBuffer;
+    pausedBuffer = null;
+    if (!buffer && loopEdition && index >= awakenedTrackIndex && location.protocol !== 'file:') {
+      try {
+        const res = await fetch(track.url, {signal: request.signal});
+        if (!res.ok) throw new Error(res.statusText);
+        buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+      } catch (error) {
+        if (!request.signal.aborted) console.warn('Using streamed audio for', track.url, error);
+      }
+    }
+    // A pause or another selection supersedes an unfinished download/decode.
+    if (request !== pending || !playing) return;
+    pending = null;
+    if (current) fadeOut(current, fade);
+    const gain = ctx.createGain();
+    gain.connect(musicGain);
+    const now = ctx.currentTime;
+    const voice = current = { index, gain, started: now - resumeAt, step: resumeAt };
+    voices.add(voice);
+    const level = buffer ? (index === returnedTrackIndex ? .41 : .30) : track.url ? .78 : 1;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(level, now + fade);
+    if (buffer) {
+      const source = voice.source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.connect(gain);
+      source.start(now, resumeAt);
+    } else if (track.url) {
+      streamTrack(voice, track);
+    } else {
+      scheduleLoop(voice);
+    }
+    notifyMusicChange();
+  }
+
+  function cancelPending() {
+    clearTimeout(legacyFadeTimer);
+    pending?.abort();
+    pending = null;
+  }
+
+  function pauseMusic() {
+    cancelPending();
+    if (current?.index === trackIndex) {
+      pausedBuffer = current.source?.buffer;
+      resumeAt = pausedBuffer ? (ctx.currentTime - current.started) % pausedBuffer.duration
+        : current.stream?.currentTime ?? current.step;
+    }
+    current = null;
+    for (const voice of voices) stopVoice(voice);
+  }
+
+  function changeRoomTrack(index, isSceneChange = true) {
+    if (trackIndex === index) return;
+    cancelPending();
+    trackIndex = index;
+    resumeAt = 0;
+    pausedBuffer = null;
+    if (!loopEdition && current && index === awakenedTrackIndex && isSceneChange) {
+      // Keep the original single-awakening edition's fade to silence.
+      fadeOut(current, .8);
+      current = null;
+      legacyFadeTimer = setTimeout(() => startTrack(1.4), 800);
+    } else if (playing) {
+      startTrack(isSceneChange ? 1.25 : .18);
+    }
+    notifyMusicChange();
   }
 
   // A low pair of detuned harmonics slowly beats against the warm chords.
@@ -312,81 +413,24 @@
     changeRoomTrack(awakenedTrackIndex);
   }
 
-  function changeRoomTrack(index) {
-    if (trackIndex === index) return;
-    cancelMusicTransition();
-    const version = transitionVersion;
-    const previousWasRecording = Boolean(TRACKS[trackIndex].url);
-    trackIndex = index;
-    stepIdx = 0;
-    clearTimeout(chordTimer);
-
-    if (!playing) {
-      recording.pause();
-      return;
-    }
-
-    function fadeInNewTrack() {
-      if (version !== transitionVersion || !playing) return;
-      recording.pause();
-      if (!TRACKS[index].url) {
-        setSynthLevel(0);
-        scheduleLoop();
-        setSynthLevel(1, 1.4);
-        return;
-      }
-      recording.src = TRACKS[index].url;
-      recording.volume = 0;
-      recording.play().then(() => {
-        if (version === transitionVersion && playing) fadeRecording(0.35, 1400, version);
-      }).catch(() => {
-        if (version !== transitionVersion) return;
-        playing = false;
-        updateRoomTone();
-        recording.volume = 0.35;
-        notifyMusicChange();
-      });
-    }
-
-    if (previousWasRecording) {
-      fadeRecording(0, 800, version, fadeInNewTrack);
-    } else {
-      setSynthLevel(0, 0.8);
-      transitionTimer = setTimeout(fadeInNewTrack, 800);
-    }
-  }
-
   window.studyAudio = {
     togglePlay() {
-      ensureContext();
-      cancelMusicTransition();
       playing = !playing;
+      if (playing) startTrack();
+      else pauseMusic();
       updateRoomTone();
-      clearTimeout(chordTimer);
-      if (!playing) {
-        recording.pause();
-        setSynthLevel(0, 0.1);
-      } else {
-        setSynthLevel(1);
-        if (TRACKS[trackIndex].url) startRecording();
-        else scheduleLoop();
-      }
+      notifyMusicChange();
       return playing;
     },
     nextTrack(dir = 1) {
-      cancelMusicTransition();
-      clearTimeout(chordTimer);
-      recording.pause();
-      trackIndex = (trackIndex + dir + TRACKS.length) % TRACKS.length;
-      stepIdx = 0;
-      if (playing) {
-        if (TRACKS[trackIndex].url) startRecording();
-        else scheduleLoop();
-      }
+      // Keep the new score a surprise until the room has returned once.
+      const count = loopEdition && !window.libraryCycle.returned ? returnedTrackIndex : TRACKS.length;
+      changeRoomTrack((trackIndex + dir + count) % count, false);
       return TRACKS[trackIndex];
     },
     switchToAwakenedTrack,
-    restoreWarmTrack() { changeRoomTrack(warmTrackIndex); },
+    restoreWarmTrack() { changeRoomTrack(loopEdition ? returnedTrackIndex : warmTrackIndex); },
+    spectrum,
     setRoomTone,
     toggleRain() {
       rainOn = !rainOn;
@@ -401,4 +445,22 @@
     sfxBrew,
     sfxClick
   };
+
+  if (loopEdition) {
+    function unlock(event) {
+      if (!playing || event.target?.id === 'playTrackBtn') return;
+      if (event.type === 'touchend' && event.target?.id === 'studyCanvas') return;
+      if (!ctx || ctx.state !== 'running') ensureContext();
+      if (current?.stream?.paused) current.stream.play().catch(() => {});
+    }
+    // Click bubbles after the shelf's own toggle, so clicking the gramophone
+    // first can opt out without a brief burst of music.
+    for (const name of ['click', 'keydown', 'touchend']) {
+      document.addEventListener(name, unlock, { passive: true });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && playing && ctx?.state !== 'running') ensureContext();
+    });
+    startTrack();
+  }
 })();

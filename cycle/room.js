@@ -65,6 +65,73 @@ window.makeCycleRoom = function ({ ctx, px, line, glow, bind, state, reduced }) 
     px(x+2,ribbon-1,w-4,1,ice[3]);
   }
 
+  // Stereo pair with brushed metal edges, recessed drivers and a glass receiver.
+  function stereo(radio, levels, hover) {
+    const {x,y,w,h} = radio;
+    const floor = y + h;
+    const cabinet = Math.floor(w * .3);
+    const r = Math.floor((cabinet - 5) / 2);
+    const shell = hover ? '#afd7e0' : '#7a8492';
+    function disc(cx,cy,radius,color) {
+      for (let j = -radius; j <= radius; j++) {
+        const half = Math.round(Math.sqrt(radius*radius - j*j));
+        px(cx-half,cy+j,2*half+1,1,color);
+      }
+    }
+    px(x-1,floor-2,w+2,2,'#170f11');
+    for (const left of [x, x+w-cabinet]) {
+      const cx = left + Math.floor(cabinet/2);
+      const top = floor - 39;
+      const cy = floor - 13;
+      px(left+2,top-1,cabinet-4,38,'#13151d');
+      px(left,top+1,cabinet,37,'#11101a');
+      px(left+1,top,cabinet-2,36,shell);
+      px(left+1,top+1,cabinet-2,35,'#454853');
+      px(left+2,top+1,cabinet-4,34,'#232631');
+      px(left+2,top+1,1,33,'#363a42');
+      px(left+2,top,cabinet-4,1,'#beb5a4');
+      px(left+3,top+36,cabinet-6,1,'#12131a');
+      for (const off of [3,cabinet-7]) px(left+off,floor-2,4,2,'#101018');
+      // A small silk dome over a concentric bass cone.
+      disc(cx,top+7,5,'#10131c');
+      disc(cx,top+7,4,'#646e7d');
+      disc(cx,top+7,3,'#131926');
+      disc(cx,top+7,2,'#424f62');
+      px(cx-1,top+6,2,1,'#8ba3ad');
+      disc(cx,cy,r,'#050b12');
+      disc(cx,cy,r-1,levels ? '#3c91b4' : '#525865');
+      disc(cx,cy,r-2,'#181e2a');
+      disc(cx,cy,r-3,'#313a4b');
+      disc(cx,cy,r-4,'#222839');
+      disc(cx,cy,3,'#090e19');
+      disc(cx-1,cy-1,1,'#3f4d5e');
+      if (levels) {
+        px(cx-2,cy-r+1,5,1,'#70d6ed');
+        glow(cx,cy-r,5,'rgba(85,215,255,.23)');
+      }
+    }
+    const ax=x+cabinet+2, aw=w-2*cabinet-4, ay=floor-23;
+    px(ax+2,floor-2,aw-4,2,'#0d0c11');
+    px(ax,ay,aw,21,'#12131a');
+    px(ax+1,ay,aw-2,1,'#c7c1b1');
+    px(ax+1,ay+1,aw-2,18,'#4e5360');
+    px(ax+1,ay+2,aw-2,9,'#101e28');
+    px(ax+1,ay+11,aw-2,1,'#9a9c9c');
+    px(ax+1,ay+12,aw-2,7,'#777b7f');
+    for (let j=0;j<5;j++) {
+      const bx=ax+Math.floor((aw-14)/2)+j*3;
+      const length=levels ? levels[j] : 1;
+      px(bx,ay+10-length,2,length,levels ? '#4bc8f0' : '#26414f');
+      if (levels) px(bx,ay+10-length,2,1,'#a6efff');
+    }
+    const dialX=ax+aw-6;
+    disc(dialX,ay+15,4,'#343c48');
+    disc(dialX,ay+15,3,'#a9adae');
+    px(dialX+1,ay+13,1,2,'#29323d');
+    px(ax+3,ay+15,3,2,levels ? '#73edff' : '#e1a257');
+    if (levels) glow(ax+4,ay+15,5,'rgba(80,219,250,.35)');
+  }
+
   function feeder(tank, position, age, waiting) {
     const x = tank.x + 4 + Math.round((tank.w-8)*position);
     const y = tank.y - 5;
@@ -259,5 +326,5 @@ window.makeCycleRoom = function ({ ctx, px, line, glow, bind, state, reduced }) 
     }
     ctx.restore();
   }
-  return {slot, shelf, lamps, dataSnow, saveWindow, warm, coldRoom, suggestion, feeder};
+  return {slot, shelf, lamps, dataSnow, saveWindow, warm, coldRoom, suggestion, feeder, stereo};
 };

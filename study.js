@@ -614,8 +614,8 @@
         y: L.radio.y - 3,
         w: L.radio.w + 4,
         h: L.radio.h + 5,
-        labelEn: 'Gramophone · Click to play or pause',
-        labelZh: '留声机 · 点击播放或暂停音乐'
+        labelEn: cycle?.returned ? 'Stereo · Click to play or pause' : 'Gramophone · Click to play or pause',
+        labelZh: cycle?.returned ? '音响 · 点击播放或暂停音乐' : '留声机 · 点击播放或暂停音乐'
       }
     );
     // The blue ribbon hangs just in front of the gramophone on shelf V.
@@ -1114,7 +1114,10 @@
 
     // Transparent sprite based on the reference gramophone, fitted to the shelf.
     const { radio } = L;
-    if (gramophoneImage.complete && gramophoneImage.naturalWidth) {
+    if (cycle?.returned && !roomAwakened) {
+      const levels = window.studyAudio?.spectrum?.(reduced.matches);
+      effects.stereo(radio, levels, !bookOpen && hoveredHit?.id === 'player');
+    } else if (gramophoneImage.complete && gramophoneImage.naturalWidth) {
       pctx.save();
       pctx.imageSmoothingEnabled = false;
       pctx.drawImage(gramophoneImage, 158, 12, 1250, 1036,
@@ -2065,6 +2068,7 @@
   function LClockX() { const { clock } = getLayout(); return clock.x + 11; }
   function LClockY() { const { clock } = getLayout(); return clock.y - 4; }
 
+  document.addEventListener('study-music-change', schedule);
   window.addEventListener('resize', () => { resize(); schedule(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { cancelAnimationFrame(animFrame); animFrame = 0; }

@@ -343,7 +343,9 @@ function updateMusicBarUI() {
   } else {
     trackTitle.removeAttribute('href');
   }
-  select('playTrackBtn').textContent = window.studyAudio.isPlaying() ? '⏸' : '▶';
+  const playing = window.studyAudio.isPlaying();
+  select('playTrackBtn').textContent = playing ? '⏸' : '▶';
+  select('playTrackBtn').setAttribute('aria-label', playing ? t('Pause music', '暂停音乐') : t('Play music', '播放音乐'));
   const rainBtn = select('rainToggleBtn');
   rainBtn.textContent = t('❄️ Snow Wind', '❄️ 风雪');
   rainBtn.classList.toggle('active', window.studyAudio.isRaining());
@@ -698,10 +700,24 @@ function animatePageCurl(leaf, direction, duration, done) {
   requestAnimationFrame(frame);
 }
 
+// The story takes over navigation. Keep the sound switch within reach.
+function lockReading(locked) {
+  if (!cycle) {
+    select('paper').inert = locked;
+    return;
+  }
+  for (const element of select('paper').children) {
+    if (element.id !== 'musicBar') element.inert = locked;
+  }
+  for (const id of ['trackTitle', 'prevTrackBtn', 'nextTrackBtn', 'rainToggleBtn']) {
+    select(id).inert = locked;
+  }
+}
+
 function triggerTakeover({returnToRoom = false} = {}) {
   turning = true;
   sealed = true;
-  select('paper').inert = true;
+  lockReading(true);
   document.documentElement.classList.add('sealed');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const leaf = reduced ? null : makePageCurl(sheet);
@@ -830,7 +846,7 @@ function rewind(returnToRoom) {
     lastWheel = 0;
     secondPass = true;
     document.documentElement.classList.remove('sealed');
-    select('paper').inert = false;
+    lockReading(false);
     if (returnToRoom) {
       closeBookToShelf();
       return;
@@ -1119,9 +1135,15 @@ book.addEventListener('touchend', event => {
 }, { passive: true });
 
 for (const name of ['wheel', 'touchmove', 'click', 'pointerdown', 'contextmenu']) {
-  document.addEventListener(name, event => { if (sealed) event.preventDefault(); }, { capture: true, passive: false });
+  document.addEventListener(name, event => { if (sealed && event.target.id !== 'playTrackBtn') event.preventDefault(); }, { capture: true, passive: false });
 }
 document.addEventListener('keydown', event => {
+  if (cycle && sealed && event.key === 'Tab') {
+    event.preventDefault();
+    select('playTrackBtn').focus();
+    return;
+  }
+  if (cycle && event.target.id === 'playTrackBtn' && ['Enter', ' '].includes(event.key)) return;
   if (sealed && ['Tab', 'Escape', 'Enter', ' ', 'Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'm', 'M'].includes(event.key)) {
     event.preventDefault();
   }
