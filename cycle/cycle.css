@@ -78,3 +78,19 @@
   .memory-ledger h3, .memory-ledger small { font-size: .6rem; }
 }
 .sealed .shelf-return-btn, .sealed .language { visibility: hidden; }
+
+/* Keyboard, mouse and touch share the silhouette, even after a room change. */
+.pet-cat {
+  position: fixed;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: manipulation;
+  cursor: grab;
+}
+.pet-cat:active { cursor: grabbing; }
+.pet-cat:focus-visible { outline: 1px dashed #fff0be; border-radius: 45%; }
+.awakened .pet-cat:focus-visible, .returned .pet-cat:focus-visible { outline-color: #72e5ff; }
+.book-choice.suggested { box-shadow: inset 4px 0 #329ec2; }
+.book-choice.suggested .choice-number { color: #0b6582; }

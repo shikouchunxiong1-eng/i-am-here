@@ -64,3 +64,43 @@ test('finishing a single identity book gives a chronological poem and reverse pl
   assert.deepEqual(Array.from(cycle.poem('en'), line => line.record), [shown[0], shown[5], shown[9]]);
   assert.deepEqual(Array.from(cycle.rewindPages(), page => page.record), shown.slice().reverse());
 });
+
+test('only the final archive stage marks a book for the next visit to the shelf', () => {
+  const { cycle } = visit();
+  assert.equal(cycle.suggestedStage, undefined);
+  for (const id of [5, 4, 1, 2, 3]) cycle.trace({ id }, true);
+  cycle.nextRound();
+  assert.equal(cycle.suggestedStage, 3);
+  assert.equal(cycle.racks.size, 0);
+  assert.equal(cycle.books.size, 0);
+  cycle.trace({ id: 3, key: 'L2-0' }, false);
+  assert.equal(cycle.suggestedStage, 3);
+  cycle.trace({ id: 3, key: 'vol-3' }, false);
+  assert.equal(cycle.suggestedStage, undefined);
+  assert.equal(cycle.returned, true);
+  assert.equal(visit().cycle.returned, false);
+});
+
+test('Pearl and the returned tabby share the same blue eyes, including when petted', () => {
+  const window = {};
+  runInNewContext(readFileSync('cycle/pearl.js', 'utf8'), { window });
+  const inks = new Set();
+  const ctx = {
+    save() {}, restore() {}, scale() {}, translate() {},
+    createRadialGradient() { return { addColorStop() {} }; },
+    fillRect() { inks.add(this.fillStyle); },
+    globalAlpha: 1
+  };
+  for (const age of [Infinity, .48]) {
+    inks.clear();
+    window.cycleCat.tabbyEyes(ctx, 0, 0, 2, age, false);
+    assert.ok(inks.has('#351f1c'));
+    assert.ok(!inks.has('#299cff'));
+    inks.clear();
+    window.cycleCat.draw(ctx, 0, 0, 2, age, 0, 0, 1, false);
+    assert.ok(inks.has('#299cff'));
+    inks.clear();
+    window.cycleCat.tabbyEyes(ctx, 0, 0, 2, age, true);
+    assert.ok(inks.has('#299cff'));
+  }
+});

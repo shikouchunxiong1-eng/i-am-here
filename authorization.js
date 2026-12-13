@@ -395,7 +395,8 @@ function renderDeskGuide() {
     select('guideSource').textContent = t(
       'Tap a question for its source. The room remembers the pages you open until it warms up again or you reload.',
       '点提问查看原始出处。书房会记住你翻过的页，直到房间回暖或你刷新网页。');
-    if (cold) select('guideSecret').textContent = t('How many lights would it take to bring the cat back?', '要点亮几盏灯，猫才会回来？');
+    if (select('catCredit')) select('catCredit').textContent = t('Cat sounds adapted from Dan Crosby’s “Meow”', '猫叫声改编自 Dan Crosby 的《Meow》');
+    if (cold) select('guideSecret').textContent = t('Stroke the cat. Will you recognise it when the lights turn warm again?', '摸摸这只猫。等灯光重新变暖，你还认得它吗？');
     else if (cycle.returned) select('guideSecret').textContent = t('Perhaps you prefer me this way.', '也许，你更喜欢这样的我。');
     if (cold) select('guideHow').textContent = t('Archive index', '档案索引');
   }
@@ -593,6 +594,10 @@ function openBookSelector() {
       const done = cold ? cycle.racks.has(vol.id) : cycle.books.has(vol.key);
       button.classList.toggle('visited', done);
       if (done) button.setAttribute('aria-description', t('Already read', '已读'));
+      if (!cold && vol.id === cycle.suggestedStage) {
+        button.classList.add('suggested');
+        button.setAttribute('aria-description', t('Set aside for you', '替你留的书'));
+      }
     }
     button.append(
       create('span', 'choice-number', vol.roman),

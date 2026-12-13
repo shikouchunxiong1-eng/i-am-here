@@ -122,6 +122,8 @@
   const limit = 5;
   const trail = [];
   let returns = 0;
+  // Only a stage number survives the reset. No prompt text or reading trail.
+  let suggestion;
   let lastChange = -Infinity;
   const keyOf = vol => vol.key || 'vol-' + vol.id;
 
@@ -142,6 +144,7 @@
     const key = cold ? vol.id : keyOf(vol);
     if (collection.has(key)) return false;
     collection.add(key);
+    if (!cold && key === 'vol-' + suggestion) suggestion = undefined;
     lastChange = performance.now();
     return true;
   }
@@ -176,9 +179,11 @@
     books, racks, remember, trace, recalled, poem, limit,
     rewindPages() { return trail.slice().reverse(); },
     get returned() { return returns > 0; },
+    get suggestedStage() { return suggestion; },
     get lastChange() { return lastChange; },
     nextRound() {
       returns++;
+      suggestion = [...racks].at(-1);
       books.clear();
       racks.clear();
       pages.clear();

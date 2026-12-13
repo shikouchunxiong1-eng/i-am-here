@@ -60,7 +60,11 @@
     syrupLayer: false
   };
 
+  const catButton = document.getElementById('petCat');
   const catState = {
+    touched: -Infinity,
+    near: false,
+    look: 0,
     petTimer: 0,
     hearts: []
   };
@@ -73,6 +77,11 @@
     { rx: 0.78, ry: 0.40, vx: -0.12, color: '#f59c42', belly: '#ffe8ba', tail: '#ffffff', size: 0, phase: 5.1 }
   ];
   const fishFoods = [];
+  let feederDue = false;
+  let feederWait = 0;
+  let lastHandFeedX = .58;
+  let feederX = .58;
+  let lastFeed = -Infinity;
   const tankBubbles = Array.from({ length: 10 }, (_, i) => ({
     rx: 0.14 + ((i * 29) % 68) / 100,
     ry: i / 10,
@@ -287,6 +296,8 @@
       lamp: { bx: lampX, by: lampY, shadeX: lampX + 22, shadeY: yOff + 122 },
       mug: { x: mugX, y: mugY, w: 20, h: 20 },
       cat: { cx: catX, cy: catY },
+      // Keep the feet on the console in the stretched portrait artwork too.
+      consoleCat: { x: Math.round(pw / 2), y: Math.round(fullPh * .625) },
       clock: { x: clockX, y: clockY, w: 22, h: 26 },
       notebook: { x: noteX, y: noteY, w: 38, h: 39 },
       radio: { x: radioX, y: radioY, w: radioW, h: 43 }
@@ -457,6 +468,34 @@
     guideButton.style.top = top + 'px';
     guideButton.style.width = (note.w + 5) * pixelScale + 'px';
     guideButton.style.height = (note.h + 3) * pixelScale + 'px';
+    placeCat();
+  }
+
+  function placeCat() {
+    if (!catButton) return;
+    const {cat, consoleCat} = getLayout();
+    const area = roomAwakened
+      ? [consoleCat.x - 50, consoleCat.y - 52, 100, 60]
+      : [cat.cx - 48, cat.cy - 24, 96, 46];
+    const [x,y,w,h] = area;
+    const style = catButton.style;
+    style.left = (window.innerWidth - pw * pixelScale) / 2 + x * pixelScale + 'px';
+    style.top = (window.innerHeight - fullPh * pixelScale) / 2 + y * pixelScale + 'px';
+    style.width = w * pixelScale + 'px';
+    style.height = h * pixelScale + 'px';
+    catButton.hidden = bookOpen;
+    catButton.setAttribute('aria-label', roomAwakened
+      ? tStr('Pet the porcelain cat', '摸摸白瓷猫')
+      : cycle.returned ? tStr('Pet the blue-eyed tabby', '摸摸蓝眼睛的橘猫') : tStr('Pet the tabby', '摸摸橘猫'));
+  }
+
+  function resetCat() {
+    catState.touched = -Infinity;
+    catState.petTimer = 0;
+    catState.hearts.length = 0;
+    catState.near = false;
+    catState.look = 0;
+    placeCat();
   }
 
   function clientToPx(clientX, clientY) {
@@ -509,9 +548,9 @@
         x: b.x - 1,
         y: b.y - 2,
         w: b.w + 2,
-        h: b.h + 3,
-        labelEn: `${b.roman} · ${b.titleEn}`,
-        labelZh: `${b.roman} · ${b.titleZh}`
+        h: b.h + (isSuggested(b) ? 12 : 3),
+        labelEn: `${b.roman} · ${b.titleEn}` + (isSuggested(b) ? ' · Set aside for you' : ''),
+        labelZh: `${b.roman} · ${b.titleZh}` + (isSuggested(b) ? ' · 替你留的书' : '')
       });
     }
 
@@ -555,8 +594,8 @@
         y: L.cat.cy - 24,
         w: 96,
         h: 46,
-        labelEn: 'Sleeping Orange Tabby · Click to Pet',
-        labelZh: '熟睡的橘猫 · 点击撸猫'
+        labelEn: catButton ? 'Orange tabby · Click to pet' : 'Sleeping Orange Tabby · Click to Pet',
+        labelZh: catButton ? '橘猫 · 点击摸摸它' : '熟睡的橘猫 · 点击撸猫'
       },
       {
         type: 'clock',
@@ -579,6 +618,9 @@
         labelZh: '留声机 · 点击播放或暂停音乐'
       }
     );
+    // The blue ribbon hangs just in front of the gramophone on shelf V.
+    const reserved = bookZones.findIndex(zone => isSuggested(zone.vol));
+    if (reserved !== -1) zones.unshift(...bookZones.splice(reserved, 1));
     return [...zones, ...bookZones];
   }
 
@@ -586,32 +628,47 @@
     floatHints.push({ pxX, pxY, text, life: 1.0 });
   }
 
-  function feedFish(point) {
+  function isSuggested(book) {
+    return book.featured && !roomAwakened && cycle?.suggestedStage === book.id;
+  }
+
+  function feedFish(point, automatic = false) {
     const { tank } = getLayout();
-    if (window.studyAudio) window.studyAudio.sfxBubble();
-    const foodX = Math.max(0.18, Math.min(0.82, (point.x - tank.x - 4) / (tank.w - 8)));
+    if (!automatic) window.studyAudio?.sfxBubble();
+    if (automatic) lastFeed = performance.now();
+    else lastHandFeedX = Math.max(0.18, Math.min(0.82, (point.x - tank.x - 4) / (tank.w - 8)));
+    const foodX = automatic ? feederX : lastHandFeedX;
     if (fishFoods.length > 30) fishFoods.splice(0, fishFoods.length - 30);
     for (let i = 0; i < 7; i++) {
       fishFoods.push({
         rx: Math.max(0.16, Math.min(0.84, foodX + (Math.random() - 0.5) * 0.09)),
-        ry: 0.24 + Math.random() * 0.02,
-        eaten: false
+        ry: automatic ? -0.16 - Math.random() * .16 : 0.24 + Math.random() * 0.02,
+        automatic, eaten: false
       });
     }
-    addFloatHint(tank.x + tank.w * 0.5, tank.y - 16, tStr('Sprinkled fish food!', '撒了鱼食 ♪'));
-    schedule();
+    if (!automatic) {
+      addFloatHint(tank.x + tank.w * 0.5, tank.y - 16, tStr('Sprinkled fish food!', '撒了鱼食 ♪'));
+      schedule();
+    }
   }
 
   function petCat() {
     const { cat } = getLayout();
-    if (window.studyAudio) window.studyAudio.sfxPurr();
+    if (bookOpen) return;
+    if (catButton) {
+      const now = performance.now();
+      if (now - catState.touched < 200) return;
+      catState.touched = now;
+    }
+    window.studyAudio?.sfxPurr(roomAwakened);
+    if (roomAwakened) { schedule(); return; }
     catState.petTimer = 2.8;
     catState.hearts.push({
       x: cat.cx - 14 + (Math.random() - 0.5) * 20,
       y: cat.cy - 20,
       life: 1.0
     });
-    addFloatHint(cat.cx - 6, cat.cy - 28, tStr('Meow… ♥', '喵…… ♥'));
+    if (!catButton) addFloatHint(cat.cx - 6, cat.cy - 28, tStr('Meow… ♥', '喵…… ♥'));
     schedule();
   }
 
@@ -1075,6 +1132,7 @@
       const dy = isHovered ? -3 : 0;
 
       if (cycle?.books.has(b.key) && !roomAwakened) effects.slot(b, time, isHovered);
+      else if (isSuggested(b)) effects.suggestion(b, time, isHovered);
       else drawBinding(b.x, b.y + dy, b, isHovered);
     }
 
@@ -1115,20 +1173,34 @@
   /* ==========================================================================
      3. 3D ISOMETRIC RECTANGULAR GLASS AQUARIUM + GOLDFISH + FEEDING
      ========================================================================== */
+  function canFeed() {
+    return !bookOpen && !restoring && !roomAwakened && !document.querySelector('dialog[open]');
+  }
+
   function drawRectangularAquarium(L, dt, time) {
     const { x, y, w, h, depth: d } = L.tank;
     const isHovered = !bookOpen && hoveredHit && hoveredHit.id === 'tank';
 
+    // The room takes over one familiar gesture, once per return. Wait until
+    // it can be witnessed. A hand-fed meal still works at any time.
+    if (feederDue && canFeed()) {
+      feederWait -= dt;
+      if (feederWait <= 0) {
+        feederDue = false;
+        feedFish(null, true);
+      }
+    }
+
     // Update food flakes & goldfish steering
     for (let i = fishFoods.length - 1; i >= 0; i--) {
       const f = fishFoods[i];
-      f.ry += dt * 0.025;
+      f.ry += dt * (f.automatic && f.ry < .25 ? .56 : .025);
       if (f.ry > 0.84 || f.eaten) fishFoods.splice(i, 1);
     }
     for (const fish of fishes) {
       let targetFood = null, bestD = 99;
       for (const f of fishFoods) {
-        if (f.eaten) continue;
+        if (f.eaten || f.ry < 0) continue;
         const dist = Math.hypot(f.rx - fish.rx, f.ry - fish.ry);
         if (dist < bestD) { bestD = dist; targetFood = f; }
       }
@@ -1214,7 +1286,8 @@
 
     // Sinking golden fish food pixels
     for (const f of fishFoods) {
-      px(x + 4 + f.rx * (w - 8), y + 7 + f.ry * (h - 18), 2, 1, '#ffe280');
+      px(x + 4 + f.rx * (w - 8), y + 7 + f.ry * (h - 18), 2, f.automatic ? 2 : 1,
+        f.automatic ? '#aeffff' : '#ffe280');
     }
 
     // Swimming Pixel Goldfish!
@@ -1257,6 +1330,8 @@
     pxLine(x + w, y, x + w + d, y - d, rimMid, 2);
     px(x, y, w + 1, 3, rimDark);
     px(x + 1, y + 1, w - 1, 1, rimMid);
+
+    if (cycle?.returned) effects.feeder?.(L.tank, feederX, (performance.now() - lastFeed) / 1000, feederDue);
 
     // Diagonal glass sheen reflection on front pane
     pxLine(x + 6, y + 12, x + 12, y + 6, 'rgba(235, 252, 255, 0.35)', 1);
@@ -1356,13 +1431,11 @@
   /* ==========================================================================
      5. 1:1 SLEEPING ORANGE TABBY CAT ON PLAID CUSHION ("猫变成橘猫可以几乎一比一")
      ========================================================================== */
-  function drawOrangeTabbyOnPlaidPillow(L, dt, time) {
+  function drawOrangeTabbyOnPlaidPillow(L, dt, time, age) {
     if (catState.petTimer > 0) catState.petTimer = Math.max(0, catState.petTimer - dt);
-    if (cycle?.returned) time %= 4;
-    const happy = catState.petTimer > 0;
-    const uneasy = cycle && !roomAwakened && !happy &&
-      (cycle.books.size >= 4 || (cycle.returned && time < .62));
-    const catHover = !bookOpen && hoveredHit && hoveredHit.id === 'cat';
+    const happy = catButton ? age < 1.45 : catState.petTimer > 0;
+    const uneasy = cycle && !roomAwakened && !happy && cycle.books.size >= 4;
+    const catHover = !bookOpen && (catState.near || hoveredHit?.id === 'cat');
     const { cx, cy } = L.cat;
     // Gentle 1-pixel sleeping breathing rhythm
     const breath = Math.sin(time * (happy ? 4.2 : 1.5)) > 0.25 ? -1 : 0;
@@ -1457,7 +1530,8 @@
     px(cx + 2, cy + 9 + tailWag, 5, 2, cCreamShd);
 
     // 4) Plump Round Orange Tabby Head resting on paws!
-    const hx = cx - 15, hy = cy - 4 + Math.round(breath * 0.5);
+    const lift = catButton && happy ? Math.round(3 * Math.min(1, age / .16, (1.45 - age) / .4)) : 0;
+    const hx = cx - 15, hy = cy - 4 + Math.round(breath * 0.5) - lift;
     const twitch = happy || uneasy ? Math.round(Math.sin(time * 13)) : 0;
 
     // Ears with warm apricot-pink inner fluff
@@ -1496,12 +1570,10 @@
     dot(hx - 1, hy + 6, '#965236');
     dot(hx, hy + 5, '#965236');
 
-    // Cozy angled sleeping eyes (matching reference cat's sweet tilted slumber!)
-    if (uneasy) {
-      for (const dx of [-8, 4]) {
-        pxOval(hx + dx, hy, 2, 2, cycle.returned ? '#aaf9fb' : '#ffe2a3', '#5c2f1b');
-        px(hx + dx + Math.round(Math.sin(time*3)), hy - 1, 1, 3, '#1e2631');
-      }
+    // The original edition keeps the sleeping pose. A loop keeps Pearl's eyes.
+    if (catButton && window.cycleCat) {
+      window.cycleCat.tabbyEyes(pctx, hx, hy, time, age, cycle.returned);
+      if (age > .08 && age < .56) px(hx - 3, hy + 6, 3, 2, '#be5844');
     } else if (happy) {
       px(hx - 9, hy, 4, 1, '#572b18');
       dot(hx - 10, hy + 1, '#572b18');
@@ -1532,7 +1604,8 @@
       h.y -= dt * 11;
       if (h.life <= 0) { catState.hearts.splice(i, 1); continue; }
       const ix = Math.round(h.x), iy = Math.round(h.y);
-      const hc = `rgba(242, 112, 112, ${h.life})`;
+      const hc = cycle?.returned && h.life < .58
+        ? `rgba(75, 205, 255, ${h.life})` : `rgba(242, 112, 112, ${h.life})`;
       px(ix - 2, iy, 2, 2, hc);
       px(ix + 1, iy, 2, 2, hc);
       px(ix - 2, iy + 1, 5, 2, hc);
@@ -1737,7 +1810,8 @@
     // 5. Foreground Desk Entities: Left Plant, 3D Aquarium, Lamp + Mug, Orange Cat on Plaid Pillow, Clock & Notebook
     drawLeftPottedPlant(L);
     drawBrassLampAndMug(L, time, tNight);
-    drawOrangeTabbyOnPlaidPillow(L, dt, time);
+    const petAge = Math.max(0, (ts - catState.touched) / 1000);
+    drawOrangeTabbyOnPlaidPillow(L, dt, time, roomAwakened ? Infinity : petAge);
     drawArchClockAndNotebook(L, tNight);
     drawRectangularAquarium(L, dt, time);
 
@@ -1806,6 +1880,9 @@
       pctx.restore();
       if (effects && (roomAwakened || restoring)) {
         effects.coldRoom(L, time, ts, getHitZones(true), bookOpen || restoring ? null : hoveredHit, sceneMix, restoring);
+        const {x,y} = L.consoleCat;
+        window.cycleCat?.draw(pctx, x, y, time, roomAwakened ? petAge : Infinity,
+          Number(catState.near), catState.look, clamp01((sceneMix - .32) / .55), reduced.matches);
       }
     }
     effects?.lamps(L, time, roomAwakened, ts);
@@ -1908,13 +1985,31 @@
       ctx.restore();
     }
 
-    if (!reduced.matches || restoring || (roomAwakened && sceneMix < 1) || fishFoods.length > 0 || Math.abs(targetTime - displayTime) > 0.001 || floatHints.length > 0) {
+    if (!reduced.matches || restoring || petAge < 1.55 || catState.hearts.length ||
+        (feederDue && canFeed()) || ts - lastFeed < 1850 || fishFoods.length > 0 ||
+        (roomAwakened && sceneMix < 1) || Math.abs(targetTime - displayTime) > 0.001 || floatHints.length > 0) {
       animFrame = requestAnimationFrame(renderFrame);
     }
   }
 
   function schedule() {
     if (!animFrame && !document.hidden) animFrame = requestAnimationFrame(renderFrame);
+  }
+
+  if (catButton) {
+    catButton.addEventListener('click', petCat);
+    catButton.addEventListener('pointermove', event => {
+      if (event.pointerType === 'touch') return;
+      catState.near = true;
+      catState.look = Math.sign(event.clientX - window.innerWidth / 2);
+      schedule();
+    });
+    catButton.addEventListener('pointerleave', () => {
+      catState.near = false;
+      catState.look = 0;
+      schedule();
+    });
+    document.addEventListener('close', schedule, true);
   }
 
   canvas.addEventListener('pointermove', e => {
@@ -1981,11 +2076,13 @@
   schedule();
 
   window.studyRoom = {
-    setLanguage(l) { lang = l; schedule(); },
+    setLanguage(l) { lang = l; placeCat(); schedule(); },
     awakenRoom() {
       if (roomAwakened) return;
       roomAwakened = true;
       restoring = false;
+      feederDue = false;
+      resetCat();
       transformationStarted = performance.now();
       hoveredHit = null;
       canvas.style.cursor = 'default';
@@ -1995,6 +2092,10 @@
       if (!cycle || !roomAwakened) return;
       roomAwakened = false;
       restoring = true;
+      resetCat();
+      feederDue = true;
+      feederWait = .65;
+      feederX = lastHandFeedX;
       transformationStarted = performance.now();
       hoveredHit = null;
       canvas.style.cursor = 'default';
@@ -2003,6 +2104,7 @@
     isAwakened() { return roomAwakened; },
     setBookOpen(open, bookKey = null) {
       bookOpen = Boolean(open);
+      placeCat();
       activeBookKey = open ? bookKey : null;
       hoveredHit = null;
       canvas.style.cursor = 'default';

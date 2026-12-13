@@ -18,8 +18,15 @@
   const recording = new Audio();
   recording.loop = true;
   recording.volume = 0.35;
-  const meow = new Audio('assets/audio/cat-silas.ogg');
+  const meow = new Audio(window.libraryCycle ? 'assets/audio/cat-silas.mp3' : 'assets/audio/cat-silas.ogg');
   meow.volume = 0.48;
+  const porcelain = window.libraryCycle && new Audio('assets/audio/cat-pearl.mp3');
+  const familiar = window.libraryCycle && new Audio('assets/audio/cat-return.mp3');
+  if (porcelain) {
+    porcelain.volume = .30;
+    familiar.volume = meow.volume;
+  }
+  let lastCat;
 
   const TRACKS = [
     {
@@ -187,9 +194,12 @@
     osc.stop(now + 0.12);
   }
 
-  function sfxPurr() {
-    meow.currentTime = 0;
-    meow.play().catch(() => {});
+  function sfxPurr(robot = false) {
+    const sound = robot && porcelain ? porcelain : window.libraryCycle?.returned ? familiar : meow;
+    if (lastCat && lastCat !== sound) lastCat.pause();
+    lastCat = sound;
+    sound.currentTime = 0;
+    sound.play().catch(() => {});
   }
 
   function sfxBrew() {

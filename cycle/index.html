@@ -9,12 +9,13 @@
   <title>THE NEXT WORD ／ 下一句话</title>
   <link rel="stylesheet" href="authorization.css?v=datacenter1">
   <script defer src="verified.js?v=matched-voices1"></script>
-  <link rel="stylesheet" href="cycle/cycle.css?v=1">
-  <script defer src="cycle/memory.js?v=1"></script>
-  <script defer src="cycle/room.js?v=1"></script>
-  <script defer src="audio.js?v=cycle1"></script>
-  <script defer src="study.js?v=cycle1"></script>
-  <script defer src="authorization.js?v=cycle1"></script>
+  <link rel="stylesheet" href="cycle/cycle.css?v=pearl1">
+  <script defer src="cycle/memory.js?v=pearl1"></script>
+  <script defer src="cycle/room.js?v=pearl1"></script>
+  <script defer src="cycle/pearl.js?v=1"></script>
+  <script defer src="audio.js?v=pearl1"></script>
+  <script defer src="study.js?v=pearl1"></script>
+  <script defer src="authorization.js?v=pearl1"></script>
 </head>
 <body>
   <canvas id="studyCanvas"></canvas>
@@ -31,6 +32,8 @@
     </header>
 
     <button id="deskGuideButton" class="desk-guide-button" type="button" aria-haspopup="dialog" aria-controls="deskGuide" aria-label="Open the introduction on the desk"></button>
+
+    <button id="petCat" class="pet-cat" type="button" aria-label="Pet the tabby"></button>
 
     <main class="reader" id="readerOverlay" hidden>
       <div class="book" id="book">
@@ -73,7 +76,7 @@
         <h1 id="guideTitle" tabindex="-1" autofocus></h1>
         <canvas id="guideBooks" width="106" height="46" aria-hidden="true"></canvas>
         <p class="guide-premise" id="guidePremise"></p>
-        <p class="guide-credit"><span id="guideCreditStart"></span><a href="https://huggingface.co/datasets/allenai/WildChat-1M" target="_blank" rel="noopener noreferrer">WildChat</a><span id="guideCreditEnd"></span> <a href="https://commons.wikimedia.org/wiki/File:Meow.ogg" target="_blank" rel="noopener noreferrer">Cat sound · Dan Crosby · CC BY-SA 3.0</a>.
+        <p class="guide-credit"><span id="guideCreditStart"></span><a href="https://huggingface.co/datasets/allenai/WildChat-1M" target="_blank" rel="noopener noreferrer">WildChat</a><span id="guideCreditEnd"></span> <a href="https://commons.wikimedia.org/wiki/File:Meow.ogg" target="_blank" rel="noopener noreferrer" id="catCredit">Meow &amp; adaptations · Dan Crosby</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>.
           <br><span id="cyberCreditPrefix">Music</span> <a href="https://commons.wikimedia.org/wiki/File:Alexi_Action_-_I_Am_a_Robot_(Dark_Synthwave).ogg" target="_blank" rel="noopener noreferrer">Alexi Action · I Am a Robot</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a> · <span id="cyberCreditEdit">converted to MP3</span>.
         </p>
       </section>

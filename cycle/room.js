@@ -44,6 +44,44 @@ window.makeCycleRoom = function ({ ctx, px, line, glow, bind, state, reduced }) 
     }
   }
 
+  // One book projects in front of the shelf, tipped with a strip of the
+  // same cyan light as the archive it came from.
+  function suggestion(b, time, hovered) {
+    const {x, y, w, h} = b;
+    const bottom = y + h;
+    const lift = hovered ? 2 : 0;
+    const shift = 5 - lift;
+    px(x, y, w, h, '#251919');
+    px(x + 1, y + 1, w - 2, shift, '#b7ac90');
+    px(x + 1, y + 2, w - 2, 1, '#eadbbb');
+    bind(x, y + shift, b, hovered);
+    const ribbon = bottom + shift - 2;
+    px(x+2,ribbon,6,7,'#09324a');
+    px(x+3,ribbon,4,6,'#249ac1');
+    px(x+3,ribbon,1,6,ice[2]);
+    px(x+2,ribbon+7,2,1,ice[1]);
+    px(x+6,ribbon+7,2,1,ice[1]);
+    glow(x+5,ribbon,12,`rgba(71,211,255,${.25 + .07*Math.sin(time*2)})`);
+    px(x+2,ribbon-1,w-4,1,ice[3]);
+  }
+
+  function feeder(tank, position, age, waiting) {
+    const x = tank.x + 4 + Math.round((tank.w-8)*position);
+    const y = tank.y - 5;
+    const feeding = !waiting && age < 1.8;
+    px(x-9,y-7,18,9,'#132737');
+    px(x-8,y-8,16,2,'#7396a1');
+    px(x-8,y-5,16,5,'#254553');
+    px(x-5,y+1,10,3,'#132737');
+    px(x-6,y-4,9,2,ice[0]);
+    px(x-6,y-4,feeding ? 9 : 5,1,ice[2]);
+    px(x+5,y-4,2,2,feeding ? ice[3] : ice[1]);
+    if (feeding) {
+      px(x-3,y+2,6,1,ice[2]);
+      glow(x,y+2,15,'rgba(77,232,255,.55)');
+    }
+  }
+
   function slot(b, time, hovered) {
     const { x, y, w, h } = b;
     const pulse = .5 + .5 * Math.sin(time * 3.4 + x);
@@ -221,5 +259,5 @@ window.makeCycleRoom = function ({ ctx, px, line, glow, bind, state, reduced }) 
     }
     ctx.restore();
   }
-  return {slot, shelf, lamps, dataSnow, saveWindow, warm, coldRoom};
+  return {slot, shelf, lamps, dataSnow, saveWindow, warm, coldRoom, suggestion, feeder};
 };
