@@ -641,6 +641,14 @@ readerOverlay.addEventListener('click', e => {
   }
 });
 
+// Navigation still works if a browser cannot load the optional motion script.
+function turnSpread(direction, change, duration, done) {
+  if (window.turnFolio) return window.turnFolio(direction, change, duration, done);
+  const afterTurn = change();
+  done();
+  afterTurn?.();
+}
+
 // Build a flexible leaf from narrow sections so its outer edge bends ahead of
 // the gutter. The front retains the text; the reverse is a blank paper surface.
 function makePageCurl(source, scrollTop = body.scrollTop) {
@@ -725,7 +733,7 @@ function triggerTakeover({returnToRoom = false} = {}) {
   document.documentElement.classList.add('sealed');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (cycle) {
-    window.turnFolio(1, () => finish(returnToRoom), 720, () => { turning = false; });
+    turnSpread(1, () => finish(returnToRoom), 720, () => { turning = false; });
     return;
   }
   const leaf = reduced ? null : makePageCurl(sheet);
@@ -868,7 +876,10 @@ function rewind(returnToRoom) {
   if (history) {
     function rewindLeaf() {
       const page = history.shift();
-      if (!page || reduced || matchMedia('(prefers-reduced-motion: reduce)').matches) { resetToSecondPass(); return; }
+      if (!page || !window.turnFolio || !book.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        resetToSecondPass();
+        return;
+      }
       window.turnFolio(-1, () => {
         sheet.classList.remove('settled');
         document.body.classList.remove('possessed');
@@ -950,7 +961,7 @@ function advance(direction) {
   stopMechanicalTyping();
 
   if (cycle) {
-    window.turnFolio(direction, () => {
+    turnSpread(direction, () => {
       group = target;
       body.scrollTop = 0;
       leftPage.scrollTop = 0;
