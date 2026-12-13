@@ -76,20 +76,23 @@ window.cycleCat = (() => {
     glow(-3,1,57,8,highlight,.2+a*.13);
   }
 
-  // The same little pair of eyes survives the change of body.
+  // Two narrow vertical marks, with the same silhouette before and after.
   function eye(x, y, blue, glass, t, age) {
-    const size = glass ? 3 : 2;
     const blink = (t % 5.2 > 5.07 && age > 1.6) || (age > .15 && age < .29);
     const color = blue ? '#299cff' : '#351f1c';
-    if (blue) glow(x,y,glass?10:7,glass?9:6,'#268cff',glass ? .53 : .38);
     if (blink) {
-      box(x-size, y, size*2+1, 1, blue ? '#64daff' : color);
+      box(x-2, y, 4, 1, color);
       return;
     }
-    if (blue) oval(x,y,size+1,size+1,'#10335d');
-    oval(x,y,size,size,color);
-    if (blue) box(x-1,y+size-1,3,1,'#57e6ff');
-    box(x-1,y-1,glass?2:1,glass?2:1,blue ? '#edffff' : '#fff2ce');
+    if (blue) glow(x, y, glass ? 5 : 3, glass ? 9 : 6, '#268cff', glass ? .45 : .16);
+    const half = glass ? 4 : 3;
+    const width = 2;
+    box(x-1, y-half+1, width, 2*half-1, color);
+    c.save();
+    c.globalAlpha *= .6;
+    box(x-1, y-half, width, 1, color);
+    box(x-1, y+half, width, 1, color);
+    c.restore();
   }
 
   // The segmented tail loops across the paws.
@@ -156,7 +159,7 @@ window.cycleCat = (() => {
       chain([-14,-4,-10,-7,2,-7],'#365570');box(-9,-6,3,1,'#577590');
       for (const side of [-1,1]) {
         eye(8*side+look, 0, true, true, t, age);
-        box(side*8-2,5,5,1,a>.1?'#fc998c':'#468092');
+        if (a>.1) box(side*12-2,5,4,1,'#fc998c');
       }
       if(age>.09&&age<.62){oval(0,6,2,2,'#ff9b98');box(-1,5,3,1,ink);}
       else chain([-3,4,-2,5,0,4,2,5,3,4],sky);

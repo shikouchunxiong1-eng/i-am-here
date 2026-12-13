@@ -81,26 +81,29 @@ test('only the final archive stage marks a book for the next visit to the shelf'
   assert.equal(visit().cycle.returned, false);
 });
 
-test('Pearl and the returned tabby share the same blue eyes, including when petted', () => {
+test('The eyes stay narrow through both colour changes and petting', () => {
   const window = {};
   runInNewContext(readFileSync('cycle/pearl.js', 'utf8'), { window });
-  const inks = new Set();
+  const eyes = [];
+  function checkEyes(color, height) {
+    assert.deepEqual(eyes.filter(mark => mark.height > 1), Array(2).fill({ color, width: 2, height }));
+    eyes.length = 0;
+  }
   const ctx = {
     save() {}, restore() {}, scale() {}, translate() {},
     createRadialGradient() { return { addColorStop() {} }; },
-    fillRect() { inks.add(this.fillStyle); },
+    fillRect(x, y, width, height) {
+      const color = this.fillStyle;
+      if (color === '#351f1c' || color === '#299cff') eyes.push({ color, width, height });
+    },
     globalAlpha: 1
   };
   for (const age of [Infinity, .48]) {
-    inks.clear();
     window.cycleCat.tabbyEyes(ctx, 0, 0, 2, age, false);
-    assert.ok(inks.has('#351f1c'));
-    assert.ok(!inks.has('#299cff'));
-    inks.clear();
+    checkEyes('#351f1c', 5);
     window.cycleCat.draw(ctx, 0, 0, 2, age, 0, 0, 1, false);
-    assert.ok(inks.has('#299cff'));
-    inks.clear();
+    checkEyes('#299cff', 7);
     window.cycleCat.tabbyEyes(ctx, 0, 0, 2, age, true);
-    assert.ok(inks.has('#299cff'));
+    checkEyes('#299cff', 5);
   }
 });
