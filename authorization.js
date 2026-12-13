@@ -454,6 +454,7 @@ function render(options = {}) {
   stopMechanicalTyping();
   const currentRun = printRunId;
 
+  let afterTurn;
   const lead = options.memory || pageRecords[group];
   if (cycle && !rewinding && !secondPass) cycle.remember(currentVolume, lead, group);
   const chIdx = chapterIndexForPage(group);
@@ -496,14 +497,16 @@ function render(options = {}) {
     body.append(voiceBox);
 
     const voiceField = prepareMechanicalField(voiceLine, replyText);
-    setTimeout(() => {
+    const startVoice = () => {
       if (currentRun !== printRunId) return;
       runMechanicalStream(voiceField, voiceLine, {
         runId: currentRun,
         intervalMs: language === 'en' ? 24 : 38,
         trailingBlock: true
       });
-    }, 110);
+    };
+    if (options.deferVoice) afterTurn = startVoice;
+    else setTimeout(startVoice, 110);
   }
 
   if (cycle && secondPass && group === totalPages - 1) {
@@ -520,6 +523,7 @@ function render(options = {}) {
   }
   previous.disabled = group === 0 || sealed;
   next.disabled = sealed || finished || (!cycle && secondPass && group === totalPages - 1);
+  return afterTurn;
 }
 
 /* Open a stage book and draw questions from its own collection. */
@@ -720,6 +724,10 @@ function triggerTakeover({returnToRoom = false} = {}) {
   lockReading(true);
   document.documentElement.classList.add('sealed');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (cycle) {
+    window.turnFolio(1, () => finish(returnToRoom), 720, () => { turning = false; });
+    return;
+  }
   const leaf = reduced ? null : makePageCurl(sheet);
   finish(returnToRoom);
   if (!leaf) { turning = false; return; }
@@ -846,6 +854,8 @@ function rewind(returnToRoom) {
     lastWheel = 0;
     secondPass = true;
     document.documentElement.classList.remove('sealed');
+    document.body.classList.remove('possessed');
+    sheet.classList.remove('settled');
     lockReading(false);
     if (returnToRoom) {
       closeBookToShelf();
@@ -855,11 +865,29 @@ function rewind(returnToRoom) {
     render();
   }
 
+  if (history) {
+    function rewindLeaf() {
+      const page = history.shift();
+      if (!page || reduced || matchMedia('(prefers-reduced-motion: reduce)').matches) { resetToSecondPass(); return; }
+      window.turnFolio(-1, () => {
+        sheet.classList.remove('settled');
+        document.body.classList.remove('possessed');
+        currentVolume = page.volume;
+        group = page.index;
+        body.scrollTop = 0;
+        leftPage.scrollTop = 0;
+        render({ rewinding: true, memory: page.record });
+      }, 175, rewindLeaf);
+    }
+    rewindLeaf();
+    return;
+  }
+
   function makeReverseOverlay(preserveDarkTakeover = false) {
     if (reduced || typeof sheet.animate !== 'function') return null;
     const overlay = sheet.cloneNode(true);
     overlay.removeAttribute('id');
-    if (cycle) overlay.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    overlay.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
     overlay.classList.add('page-turn', 'reverse');
     if (preserveDarkTakeover) {
       overlay.style.background = '#1b1516';
@@ -876,7 +904,7 @@ function rewind(returnToRoom) {
     const animation = overlay.animate([
       { transform: 'rotateY(0deg)', filter: 'brightness(1)' },
       { transform: 'rotateY(180deg)', filter: 'brightness(.75)' }
-    ], { duration: cycle ? 174 : 118, easing: 'ease-in' });
+    ], { duration: 118, easing: 'ease-in' });
     let completed = false;
     const complete = () => {
       if (completed) return;
@@ -888,19 +916,7 @@ function rewind(returnToRoom) {
     animation.oncancel = complete;
   }
 
-  // In the loop edition the flutter walks back across book boundaries.
-  // Use the original folio and stage on every leaf, without redrawing the pool.
   function turnBack() {
-    if (history) {
-      const page = history.shift();
-      if (!page || reduced) { resetToSecondPass(); return; }
-      const overlay = makeReverseOverlay();
-      currentVolume = page.volume;
-      group = page.index;
-      render({ rewinding: true, memory: page.record });
-      animateReverseOverlay(overlay, turnBack);
-      return;
-    }
     if (group === 0) { resetToSecondPass(); return; }
     const overlay = makeReverseOverlay(false);
     group--;
@@ -911,7 +927,6 @@ function rewind(returnToRoom) {
   const firstOverlay = makeReverseOverlay(true);
   sheet.classList.remove('settled');
   document.body.classList.remove('possessed');
-  if (history) history.shift(); // The current page is already beneath the transcript.
   render({ rewinding: true });
   animateReverseOverlay(firstOverlay, turnBack);
 }
@@ -934,6 +949,15 @@ function advance(direction) {
   turning = true;
   stopMechanicalTyping();
 
+  if (cycle) {
+    window.turnFolio(direction, () => {
+      group = target;
+      body.scrollTop = 0;
+      leftPage.scrollTop = 0;
+      return render({ deferVoice: true });
+    }, secondPass ? 560 : 680, () => { turning = false; });
+    return;
+  }
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scrollTop = body.scrollTop;
   const frontSnapshot = !reduced && direction > 0 ? sheet.cloneNode(true) : null;
@@ -1086,6 +1110,9 @@ select('rainToggleBtn').onclick = () => {
 
 function switchLanguage() {
   if (sealed) return;
+  if (cycle && turning) {
+    for (const animation of book.querySelector('.folio-turn')?.getAnimations({subtree: true}) || []) animation.finish();
+  }
   language = language === 'en' ? 'zh' : 'en';
   try { localStorage.setItem('by-proxy-language', language); } catch {}
   renderInterface();

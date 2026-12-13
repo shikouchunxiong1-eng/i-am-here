@@ -94,3 +94,72 @@
 .awakened .pet-cat:focus-visible, .returned .pet-cat:focus-visible { outline-color: #72e5ff; }
 .book-choice.suggested { box-shadow: inset 4px 0 #329ec2; }
 .book-choice.suggested .choice-number { color: #0b6582; }
+
+/* A turned leaf must fit either half exactly, even at odd viewport widths. */
+.book {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+}
+.turning-leaf .turn-area, .turning-leaf .page-stack, .turning-leaf #leftPage { pointer-events: none; }
+.reader .lead-question { animation: none; }
+.reader .navigation { min-height: 1.8em; line-height: 1.3; }
+.possessed .reader .navigation:empty { display: block; visibility: hidden; }
+.folio-turn {
+  position: absolute;
+  inset: 0 0 0 50%;
+  z-index: 5;
+  pointer-events: none;
+  isolation: isolate;
+  clip-path: inset(-10% 0 -8% -100%);
+}
+.folio-turn .leaf-print, .leaf-blank, .leaf-edge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.folio-turn .leaf-under-left { left: -100%; }
+.folio-turn .leaf-print, .folio-turn .leaf-print * {
+  transition: none;
+  animation: none;
+}
+.folio-turn .leaf-front { z-index: 1; }
+.leaf-edge {
+  z-index: 2;
+  background: linear-gradient(to right, transparent, rgba(28,16,7,.45));
+  left: -9%;
+  width: 9%;
+  transform-origin: 100% 0;
+}
+.leaf-back { z-index: 3; }
+.leaf-light {
+  position: absolute;
+  z-index: 4;
+  width: 60%;
+  height: 100%;
+  top: 0;
+  left: -30%;
+  transform-origin: 50% 0;
+  background: linear-gradient(90deg, transparent, rgba(75,51,24,.08) 24%,
+    rgba(255,251,226,.07) 36%, rgba(255,251,226,.44) 46%, rgba(112,77,45,.11) 49.3%,
+    #fff6dc 49.83%, rgba(49,28,13,.34) 50%, rgba(55,32,18,.17) 57%, transparent 88%);
+}
+.folio-turn .leaf-print.leaf-dark { background: #1b1516; color: #e8ded8; }
+.folio-turn .leaf-dark :is(.page-header,.page-footer) { color: #d85741; border-color: rgba(216,87,65,.45); }
+.possessed .folio-turn .leaf-front:not(.leaf-dark) { background: var(--paper); color: var(--ink); }
+.possessed .folio-turn .leaf-under-left:not(.leaf-dark) { background: #e4d5b6; }
+.possessed .folio-turn .leaf-under-left .ex-libris { opacity: 1; }
+.possessed .folio-turn .leaf-front :is(.page-header, .page-footer) { color: var(--muted); border-color: var(--rule); }
+@media (max-width: 640px) {
+  .reader .navigation {
+    flex: 0 0 calc(2.6em + 6px);
+    display: grid;
+    place-content: center;
+    text-align: center;
+  }
+  .folio-turn { left: 0; clip-path: inset(-6% 0 0); }
+  .leaf-blank { background: #e5d7bb; }
+  .mechanical .leaf-blank { background: #cbd7dd; }
+}
